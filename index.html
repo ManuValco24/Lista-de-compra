@@ -1,0 +1,1353 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+    <title>Mi Lista del Súper</title>
+    
+    <!-- Meta tags PWA-friendly para añadir a pantalla de inicio en móvil -->
+    <meta name="theme-color" content="#059669">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Mi Súper">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="application-name" content="Mi Lista del Súper">
+
+    <!-- Icono SVG embebido en Data URI para pantalla de inicio / pestaña -->
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%23059669'/%3E%3Ctext x='50' y='67' font-size='54' text-anchor='middle'%3E%F0%9F%9B%92%3C/text%3E%3C/svg%3E">
+    <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%23059669'/%3E%3Ctext x='50' y='67' font-size='54' text-anchor='middle'%3E%F0%9F%9B%92%3C/text%3E%3C/svg%3E">
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Supabase JS v2 -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc;
+            -webkit-tap-highlight-color: transparent;
+        }
+        /* Ocultar barra de desplazamiento horizontal en chips manteniendo scroll fluido */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-item {
+            animation: slideIn 0.2s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="text-slate-800 min-h-screen flex flex-col">
+
+    <!-- Notificación Toast Flotante -->
+    <div id="toast-container" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none flex flex-col gap-2 w-11/12 max-w-sm"></div>
+
+    <!-- Modal de Confirmación Personalizado -->
+    <div id="confirm-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl max-w-sm w-full p-6 animate-item">
+            <div class="flex items-center gap-3 mb-3">
+                <div id="modal-icon-bg" class="w-10 h-10 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center shrink-0">
+                    <i data-lucide="alert-circle" class="w-5 h-5"></i>
+                </div>
+                <h3 id="modal-title" class="text-lg font-bold text-slate-800">Confirmar acción</h3>
+            </div>
+            <p id="modal-message" class="text-slate-600 text-sm mb-6 leading-relaxed">¿Estás seguro?</p>
+            <div class="flex gap-3 justify-end">
+                <button id="modal-cancel" type="button" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100 transition cursor-pointer">Cancelar</button>
+                <button id="modal-confirm" type="button" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 shadow-sm transition cursor-pointer">Confirmar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de Exportación / Compartir Lista Pendiente -->
+    <div id="export-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-5 sm:p-6 animate-item flex flex-col max-h-[90vh]">
+            <div class="flex items-center justify-between gap-3 mb-3">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+                        <i data-lucide="share-2" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-lg font-bold text-slate-800 leading-tight">Exportar pendientes</h3>
+                        <p class="text-xs text-slate-500">Solo lo que falta por comprar, agrupado</p>
+                    </div>
+                </div>
+                <button id="close-export-modal" type="button" aria-label="Cerrar vista previa" class="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-xl transition cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <!-- Vista previa del texto generado -->
+            <div class="relative my-2 flex-1 min-h-0">
+                <textarea 
+                    id="export-preview-text" 
+                    readonly 
+                    rows="10"
+                    class="w-full h-60 sm:h-64 p-3.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-700 font-mono leading-relaxed focus:outline-none focus:ring-2 focus:ring-emerald-500 resize-none"
+                ></textarea>
+            </div>
+
+            <!-- Botones de acción: Copiar al portapapeles y Compartir -->
+            <div class="grid grid-cols-2 gap-2.5 mt-3">
+                <button 
+                    id="copy-export-btn" 
+                    type="button"
+                    class="px-4 py-3 rounded-xl text-sm font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 active:scale-[0.99] transition flex items-center justify-center gap-2 cursor-pointer"
+                >
+                    <i id="copy-export-icon" data-lucide="copy" class="w-4 h-4"></i>
+                    <span id="copy-export-label">Copiar al portapapeles</span>
+                </button>
+                <button 
+                    id="share-export-btn" 
+                    type="button"
+                    class="px-4 py-3 rounded-xl text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] shadow-sm transition flex items-center justify-center gap-2 cursor-pointer"
+                >
+                    <i data-lucide="send" class="w-4 h-4"></i>
+                    <span>Compartir</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Cabecera Fija y Barra de Progreso -->
+    <header class="bg-gradient-to-br from-emerald-600 to-teal-700 text-white shadow-md sticky top-0 z-30">
+        <div class="max-w-3xl mx-auto px-4 pt-4 pb-4">
+            <div class="flex items-center justify-between gap-3 mb-3">
+                <div class="flex items-center gap-2.5">
+                    <div class="bg-white/20 p-2 rounded-xl backdrop-blur-xs">
+                        <i data-lucide="shopping-cart" class="w-6 h-6 text-white"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight leading-none">Mi Lista del Súper</h1>
+                        <p id="sync-status" class="text-emerald-100 text-xs sm:text-sm mt-0.5">13 pasillos · Conectando a Supabase...</p>
+                    </div>
+                </div>
+                
+                <!-- Resumen numérico -->
+                <div class="text-right bg-black/15 px-3 py-1.5 rounded-xl border border-white/10">
+                    <div class="text-xs text-emerald-100 font-medium">En el carro</div>
+                    <div class="text-sm sm:text-base font-bold">
+                        <span id="count-purchased">0</span> <span class="text-emerald-200 font-normal">/</span> <span id="count-total">0</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Barra de progreso visual -->
+            <div class="w-full bg-black/20 rounded-full h-2.5 overflow-hidden p-0.5">
+                <div id="progress-bar" class="bg-emerald-300 h-full rounded-full transition-all duration-500 ease-out" style="width: 0%"></div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Contenedor Principal -->
+    <main class="max-w-3xl w-full mx-auto px-4 py-5 flex-1 space-y-5">
+
+        <!-- Formulario Rápido para Añadir Productos -->
+        <section class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-4">
+            <form id="add-product-form" class="space-y-3">
+                <div class="flex flex-col sm:flex-row gap-2.5">
+                    <div class="relative flex-1">
+                        <input 
+                            type="text" 
+                            id="product-name" 
+                            placeholder="Añadir producto (ej. Tomates, Leche, Lejía...)" 
+                            required
+                            autocomplete="off"
+                            class="w-full pl-4 pr-16 py-3 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white transition text-base"
+                        >
+                        <span id="auto-cat-badge" class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-xs bg-emerald-100 text-emerald-700 font-semibold px-2 py-0.5 rounded-md pointer-events-none">
+                            Auto ✨
+                        </span>
+                    </div>
+
+                    <div class="sm:w-40">
+                        <input 
+                            type="text" 
+                            id="product-qty" 
+                            placeholder="Cant. / Nota (opc.)" 
+                            autocomplete="off"
+                            class="w-full px-3.5 py-3 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white transition text-base"
+                        >
+                    </div>
+                </div>
+
+                <div class="flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-center">
+                    <div class="relative flex-1">
+                        <select 
+                            id="product-category" 
+                            class="w-full appearance-none pl-3.5 pr-10 py-3 bg-slate-50 border border-slate-200 rounded-xl text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white transition text-sm sm:text-base cursor-pointer"
+                        ></select>
+                        <i data-lucide="chevron-down" class="w-5 h-5 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                    </div>
+
+                    <button 
+                        type="submit" 
+                        class="bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white font-semibold py-3 px-6 rounded-xl shadow-sm hover:shadow transition flex items-center justify-center gap-2 text-base cursor-pointer"
+                    >
+                        <i data-lucide="plus-circle" class="w-5 h-5"></i>
+                        <span>Añadir</span>
+                    </button>
+                </div>
+            </form>
+        </section>
+
+        <!-- Barra de Búsqueda, Pestañas y Chips de Categorías -->
+        <section class="space-y-3">
+            <div class="flex flex-col sm:flex-row gap-3">
+                <div class="relative flex-1">
+                    <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                    <input 
+                        type="text" 
+                        id="search-input" 
+                        placeholder="Buscar en mi lista..." 
+                        class="w-full pl-10 pr-9 py-2.5 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 transition"
+                    >
+                    <button id="clear-search" type="button" class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                </div>
+
+                <div class="flex bg-slate-200/70 p-1 rounded-xl shrink-0">
+                    <button data-tab="all" type="button" class="tab-btn flex-1 sm:flex-initial px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition bg-white text-emerald-700 shadow-xs cursor-pointer">
+                        Todos
+                    </button>
+                    <button data-tab="pending" type="button" class="tab-btn flex-1 sm:flex-initial px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition text-slate-600 hover:text-slate-900 cursor-pointer">
+                        Por comprar
+                    </button>
+                    <button data-tab="purchased" type="button" class="tab-btn flex-1 sm:flex-initial px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition text-slate-600 hover:text-slate-900 cursor-pointer">
+                        Ya lo tengo
+                    </button>
+                </div>
+            </div>
+
+            <div id="category-chips" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1"></div>
+        </section>
+
+        <!-- Sección: POR COMPRAR -->
+        <section id="pending-section" class="space-y-4">
+            <div class="flex items-center justify-between gap-2">
+                <h2 class="text-base sm:text-lg font-bold text-slate-800 flex items-center gap-2">
+                    <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+                    Por comprar
+                    <span id="pending-badge" class="text-xs font-bold bg-emerald-100 text-emerald-800 px-2.5 py-0.5 rounded-full">0</span>
+                </h2>
+
+                <button 
+                    id="open-export-btn" 
+                    type="button"
+                    title="Exportar o compartir solo los productos pendientes"
+                    class="text-xs sm:text-sm font-semibold bg-white hover:bg-emerald-50 text-emerald-700 border border-emerald-200 px-3 py-1.5 rounded-xl shadow-2xs transition flex items-center gap-1.5 cursor-pointer active:scale-[0.98]"
+                >
+                    <i data-lucide="share-2" class="w-4 h-4"></i>
+                    <span>Exportar pendientes</span>
+                </button>
+            </div>
+
+            <div id="pending-groups" class="space-y-4"></div>
+
+            <div id="empty-pending" class="hidden bg-white border border-dashed border-slate-300 rounded-2xl p-8 text-center">
+                <div class="w-14 h-14 bg-emerald-50 text-emerald-600 rounded-full flex items-center justify-center mx-auto mb-3 text-2xl">
+                    🎉
+                </div>
+                <h3 class="font-bold text-slate-800 text-base">¡Nada pendiente por aquí!</h3>
+                <p class="text-slate-500 text-sm mt-1 max-w-xs mx-auto">No tienes productos pendientes con los filtros actuales.</p>
+            </div>
+        </section>
+
+        <!-- Sección: YA LO TENGO -->
+        <section id="purchased-section" class="pt-2 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-100/90 p-3 rounded-2xl border border-slate-200/70">
+                <button id="toggle-purchased-btn" type="button" class="flex items-center gap-2 text-left font-bold text-slate-700 hover:text-slate-900 transition cursor-pointer">
+                    <i id="purchased-chevron" data-lucide="chevron-down" class="w-5 h-5 text-slate-500 transition-transform duration-200"></i>
+                    <span>Ya lo tengo</span>
+                    <span id="purchased-badge" class="text-xs font-bold bg-slate-200 text-slate-700 px-2.5 py-0.5 rounded-full">0</span>
+                </button>
+
+                <div class="flex items-center gap-1.5 flex-wrap">
+                    <button 
+                        id="restore-all-btn" 
+                        type="button"
+                        title="Volver a poner todos los comprados en Por comprar"
+                        class="text-xs font-semibold bg-white hover:bg-emerald-50 text-emerald-700 border border-slate-200 px-2.5 py-1.5 rounded-xl shadow-2xs transition flex items-center gap-1.5 cursor-pointer"
+                    >
+                        <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                        <span>Reponer todo</span>
+                    </button>
+                    <button 
+                        id="reset-default-btn" 
+                        type="button"
+                        title="Restaurar la lista completa inicial de 164 productos"
+                        class="text-xs font-semibold bg-white hover:bg-amber-50 text-amber-700 border border-slate-200 px-2.5 py-1.5 rounded-xl shadow-2xs transition flex items-center gap-1.5 cursor-pointer"
+                    >
+                        <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                        <span>Restaurar lista base</span>
+                    </button>
+                </div>
+            </div>
+
+            <div id="purchased-groups" class="space-y-3 transition-all"></div>
+        </section>
+
+    </main>
+
+    <!-- Pie de página -->
+    <footer class="max-w-3xl w-full mx-auto px-4 py-6 text-center text-xs text-slate-400">
+        Sincronizado en tiempo real con Supabase.
+    </footer>
+
+    <script>
+        // Credenciales de Supabase
+        const SUPABASE_URL = 'https://iuxgywibuquzmpwhvmby.supabase.co';
+        const SUPABASE_ANON_KEY = 'sb_publishable_i5HpqbAnHt9nUkWXLu7-Ag_Ve6j0cOP';
+        const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+        const CATEGORIES = [
+            {
+                id: 'fruta-verdura',
+                name: 'Fruta y Verdura',
+                emoji: '🥬',
+                badgeBg: 'bg-emerald-100',
+                badgeText: 'text-emerald-800',
+                border: 'border-emerald-200',
+                headerBg: 'bg-emerald-50/80',
+                keywords: ['lechuga', 'mezclum', 'ensalada', 'tomate', 'champiñon', 'pepino', 'pimiento', 'calabacin', 'berenjena', 'patata', 'calabaza', 'puerro', 'zanahoria', 'cebolla', 'ajo', 'perejil', 'aguacate', 'limon', 'mandarina', 'platano', 'kiwi', 'manzana', 'piña', 'arandano', 'fruta', 'verdura', 'naranja', 'fresa', 'pera', 'uva', 'brocoli', 'espinaca']
+            },
+            {
+                id: 'carniceria-charcuteria',
+                name: 'Carnicería y Charcutería',
+                emoji: '🥩',
+                badgeBg: 'bg-rose-100',
+                badgeText: 'text-rose-800',
+                border: 'border-rose-200',
+                headerBg: 'bg-rose-50/80',
+                keywords: ['pechuga', 'pollo', 'pavo', 'lomo', 'cerdo', 'hamburguesa', 'ternera', 'albondiga', 'bacon', 'beicon', 'jamon', 'chorizo', 'carne', 'filete', 'fuet', 'salchicha', 'costilla', 'solomillo']
+            },
+            {
+                id: 'pescado-refrigerados',
+                name: 'Pescado y Refrigerados',
+                emoji: '🐟',
+                badgeBg: 'bg-cyan-100',
+                badgeText: 'text-cyan-800',
+                border: 'border-cyan-200',
+                headerBg: 'bg-cyan-50/80',
+                keywords: ['salmon', 'merluza', 'cangrejo', 'delicias', 'encebollado', 'pescado', 'gamba', 'langostino', 'calamar', 'dorada', 'lubina', 'mejillon', 'pulpo', 'bacalao']
+            },
+            {
+                id: 'lacteos-huevos',
+                name: 'Lácteos y Huevos',
+                emoji: '🥛',
+                badgeBg: 'bg-sky-100',
+                badgeText: 'text-sky-800',
+                border: 'border-sky-200',
+                headerBg: 'bg-sky-50/80',
+                keywords: ['leche', 'evaporada', 'yogur', 'huevo', 'mantequilla', 'queso', 'brie', 'cottage', 'philadelphia', 'tranchete', 'quesito', 'cuñita', 'nata', 'kefir', 'margarina', 'flan', 'cuajada']
+            },
+            {
+                id: 'panaderia-masas',
+                name: 'Panadería y Masas',
+                emoji: '🥖',
+                badgeBg: 'bg-amber-100',
+                badgeText: 'text-amber-800',
+                border: 'border-amber-200',
+                headerBg: 'bg-amber-50/80',
+                keywords: ['pan', 'panecillo', 'sandwich', 'pico', 'regaña', 'hojaldre', 'masa', 'pizza', 'empanada', 'tortita', 'baguette', 'barra', 'croissant', 'tostada']
+            },
+            {
+                id: 'congelados',
+                name: 'Congelados',
+                emoji: '❄️',
+                badgeBg: 'bg-blue-100',
+                badgeText: 'text-blue-800',
+                border: 'border-blue-200',
+                headerBg: 'bg-blue-50/80',
+                keywords: ['kebab', 'congelad', 'hielo', 'helado', 'croqueta', 'nuggets', 'san jacobo', 'menestra']
+            },
+            {
+                id: 'despensa',
+                name: 'Despensa',
+                emoji: '🥫',
+                badgeBg: 'bg-orange-100',
+                badgeText: 'text-orange-800',
+                border: 'border-orange-200',
+                headerBg: 'bg-orange-50/80',
+                keywords: ['arroz', 'pasta', 'macarron', 'fideo', 'conchita', 'ñoqui', 'quinoa', 'harina', 'lenteja', 'garbanzo', 'habichuela', 'judia', 'guisante', 'maiz', 'rallada', 'lata', 'bote', 'tomate frito', 'tomate triturado', 'boloñesa', 'atun', 'pisto', 'pure', 'sopa', 'caldo', 'aceituna', 'frutos secos', 'pipa', 'barrita', 'caramelizada', 'legumbre']
+            },
+            {
+                id: 'snacks-dulces',
+                name: 'Snacks y Dulces',
+                emoji: '🍪',
+                badgeBg: 'bg-pink-100',
+                badgeText: 'text-pink-800',
+                border: 'border-pink-200',
+                headerBg: 'bg-pink-50/80',
+                keywords: ['patatas fritas', 'patatas paja', 'nacho', 'chocolate', 'galleta', 'napolitana', 'natilla', 'dulce', 'caramelo', 'mermelada', 'bizcocho', 'magdalena', 'cacao', 'colacao', 'miel', 'azucar']
+            },
+            {
+                id: 'aceites-salsas-especias',
+                name: 'Aceites, Salsas y Especias',
+                emoji: '🫒',
+                badgeBg: 'bg-lime-100',
+                badgeText: 'text-lime-800',
+                border: 'border-lime-200',
+                headerBg: 'bg-lime-50/80',
+                keywords: ['aceite', 'limon liquido', 'vinagre', 'modena', 'mayonesa', 'ketchup', 'alioli', 'salsa', 'tahini', 'guacamole', 'topping', 'pimienta', 'oregano', 'canela', 'curcuma', 'azafran', 'colorante', 'ajonjoli', 'pimenton', 'sal', 'especia', 'comino']
+            },
+            {
+                id: 'bebidas',
+                name: 'Bebidas',
+                emoji: '🥤',
+                badgeBg: 'bg-indigo-100',
+                badgeText: 'text-indigo-800',
+                border: 'border-indigo-200',
+                headerBg: 'bg-indigo-50/80',
+                keywords: ['zumo', 'casera', 'cafe', 'descafeinado', 'vino', 'cerveza', 'agua', 'refresco', 'coca', 'fanta', 'infusion', 'te', 'tonica', 'isotonica']
+            },
+            {
+                id: 'limpieza-hogar',
+                name: 'Limpieza y Hogar',
+                emoji: '🧹',
+                badgeBg: 'bg-teal-100',
+                badgeText: 'text-teal-800',
+                border: 'border-teal-200',
+                headerBg: 'bg-teal-50/80',
+                keywords: ['lejia', 'detergente', 'suavizante', 'perlas', 'mistol', 'quitaolores', 'oxigeno', 'ambientador', 'bolsa', 'basura', 'papel cocina', 'papel higienico', 'film', 'aluminio', 'gamuza', 'flix', 'mosca', 'fregona', 'escoba', 'palo', 'lavavajillas', 'estropajo', 'bayeta']
+            },
+            {
+                id: 'higiene-personal',
+                name: 'Higiene Personal',
+                emoji: '🧴',
+                badgeBg: 'bg-purple-100',
+                badgeText: 'text-purple-800',
+                border: 'border-purple-200',
+                headerBg: 'bg-purple-50/80',
+                keywords: ['gel', 'flor vater', 'champu', 'desodorante', 'pasta de dientes', 'toallitas', 'pañuelo', 'esponja', 'jabon', 'crema', 'cepillo', 'compresa', 'tampon', 'colonia', 'acondicionador']
+            },
+            {
+                id: 'otros',
+                name: 'Otros',
+                emoji: '📦',
+                badgeBg: 'bg-slate-200',
+                badgeText: 'text-slate-700',
+                border: 'border-slate-200',
+                headerBg: 'bg-slate-100/80',
+                keywords: ['pila', 'simba', 'hueso', 'mascota', 'perro', 'gato', 'bombilla', 'vela']
+            }
+        ];
+
+        const USER_LIST_BY_CATEGORY = {
+            'fruta-verdura': [
+                'Lechuga iceberg', 'Mezclum ensalada', 'Tomate pera', 'Tomate cherry',
+                'Bandeja champiñón laminados', 'Pepino', 'Pimiento verde', 'Pimiento rojo',
+                'Pimiento padrón', 'Calabacines', 'Berenjena', 'Patatas', 'Calabaza',
+                'Puerro', 'Zanahorias', 'Palitos de zanahoria', 'Cebolla', 'Cebolla morada',
+                'Ajos', 'Perejil', 'Aguacate', 'Limón', 'Mandarinas', 'Plátanos',
+                'Kiwi', 'Manzanas golden', 'Piña natural', 'Arándanos', 'Fruta variada'
+            ],
+            'carniceria-charcuteria': [
+                'Pechugas de pollo', 'Pechuga de pavo', 'Lomo filetes (1 kg)', 'Cerdo a trocitos',
+                'Hamburguesas de ternera', 'Albóndigas', 'Bacon taquitos', 'Jamón york',
+                'Jamón en taquitos', 'Jamón para tostadas', 'Caña de lomo', 'Chorizo para lentejas'
+            ],
+            'pescado-refrigerados': [
+                'Salmón congelado', 'Salmón ahumado', 'Filetes merluza 300g',
+                'Delicias de cangrejo', 'Atún para encebollado'
+            ],
+            'lacteos-huevos': [
+                'Leche', 'Leche evaporada', 'Yogures (naturales / proteínas / griego)',
+                'Huevos', 'Mantequilla', 'Queso Brie', 'Queso cottage',
+                'Queso untar / Philadelphia', 'Queso rallado', 'Queso en taquitos',
+                'Queso lonchas', 'Tranchetes', 'Quesitos / cuñitas'
+            ],
+            'panaderia-masas': [
+                'Pan molde', 'Pan tostada', 'Pan desayuno', 'Pan hamburguesa',
+                'Panecillos', 'Sandwich', 'Sandwich cereales', 'Picos / regañás',
+                'Picos integrales', 'Masa hojaldre', 'Masa pizza', 'Pizza bacon',
+                'Empanadas', 'Tortitas integrales'
+            ],
+            'congelados': [
+                'Carne kebab congelada', 'Hielo', 'Helado'
+            ],
+            'despensa': [
+                'Arroz', 'Pasta macarrón integral', 'Pasta lentejas', 'Fideos',
+                'Conchitas', 'Ñoquis', 'Quinoa', 'Harina repostería', 'Harina trigo',
+                'Lentejas (bote)', 'Garbanzos (bote)', 'Habichuelas (bote)', 'Judías (bote)',
+                'Guisantes (lata)', 'Maíz (lata)', 'Zanahoria rallada',
+                'Champiñones laminados (lata)', 'Tomate frito', 'Tomate triturado',
+                'Salsa boloñesa', 'Atún', 'Pisto', 'Bote patatas baby', 'Puré (brick)',
+                'Sopa sobre', 'Caldos pollo', 'Caldo pescado', 'Aceitunas',
+                'Aceitunas troceadas', 'Frutos secos', 'Pipas', 'Barritas energéticas',
+                'Cebolla caramelizada'
+            ],
+            'snacks-dulces': [
+                'Patatas fritas', 'Frutos secos', 'Patatas paja', 'Nachos',
+                'Chocolate', 'Galletas', 'Galletas integrales', 'Galletas María',
+                'Galletas napolitanas', 'Natillas', 'Dulces', 'Caramelo líquido',
+                'Mermelada albaricoque'
+            ],
+            'aceites-salsas-especias': [
+                'Aceite (5L / girasol / spray)', 'Limón liquido', 'Vinagre Módena',
+                'Mayonesa', 'Ketchup zero', 'Alioli', 'Salsa yogur', 'Salsa César',
+                'Salsa BBQ', 'Salsa cocktail', 'Tahini', 'Guacamole', 'Topping aguacate',
+                'Pimienta negra', 'Orégano', 'Canela molida', 'Cúrcuma', 'Azafrán',
+                'Colorante', 'Ajonjoli', 'Pimentón dulce'
+            ],
+            'bebidas': [
+                'Zumo de piña', 'Casera blanca', 'Café grano', 'Cafe descafeinado',
+                'Vino tinto', 'Vino blanco', 'Cerveza', 'Cerveza limón'
+            ],
+            'limpieza-hogar': [
+                'Lejía', 'Detergente', 'Suavizante', 'Perlas perfumadora', 'Mistol',
+                'Quitaolores', 'Oxigeno activo', 'Ambientador', 'Bolsas basura',
+                'Papel cocina', 'Papel higiénico', 'Rollo film', 'Papel aluminio',
+                'Gamuza', 'Flix moscas', 'Fregona', 'Escoba', 'Palo fregona'
+            ],
+            'higiene-personal': [
+                'Gel baño 0%', 'Gel manos', 'Flor váter', 'Champú',
+                'Desodorante tapón naranja', 'Pasta de dientes', 'Toallitas',
+                'Pañuelos cajitas', 'Esponja de baño'
+            ],
+            'otros': [
+                'Pilas', 'Toallitas Simba', 'Hueso Simba'
+            ]
+        };
+
+        function buildInitialItems() {
+            const items = [];
+            let counter = 1;
+            CATEGORIES.forEach(cat => {
+                const list = USER_LIST_BY_CATEGORY[cat.id] || [];
+                list.forEach(productName => {
+                    items.push({
+                        id: `item_${counter}`,
+                        name: productName,
+                        qty: '',
+                        category: cat.id,
+                        purchased: false,
+                        position: counter
+                    });
+                    counter++;
+                });
+            });
+            return items;
+        }
+
+        let state = {
+            items: [],
+            activeTab: 'all',
+            selectedCategoryFilter: 'all',
+            searchQuery: '',
+            purchasedCollapsed: false,
+            manualCategorySelected: false
+        };
+
+        let realtimeChannel = null;
+        let isSeedingInitial = false;
+
+        const dom = {
+            syncStatus: document.getElementById('sync-status'),
+            form: document.getElementById('add-product-form'),
+            nameInput: document.getElementById('product-name'),
+            qtyInput: document.getElementById('product-qty'),
+            catSelect: document.getElementById('product-category'),
+            autoCatBadge: document.getElementById('auto-cat-badge'),
+            searchInput: document.getElementById('search-input'),
+            clearSearchBtn: document.getElementById('clear-search'),
+            categoryChips: document.getElementById('category-chips'),
+            pendingSection: document.getElementById('pending-section'),
+            pendingGroups: document.getElementById('pending-groups'),
+            emptyPending: document.getElementById('empty-pending'),
+            pendingBadge: document.getElementById('pending-badge'),
+            purchasedSection: document.getElementById('purchased-section'),
+            purchasedGroups: document.getElementById('purchased-groups'),
+            purchasedBadge: document.getElementById('purchased-badge'),
+            togglePurchasedBtn: document.getElementById('toggle-purchased-btn'),
+            purchasedChevron: document.getElementById('purchased-chevron'),
+            restoreAllBtn: document.getElementById('restore-all-btn'),
+            resetDefaultBtn: document.getElementById('reset-default-btn'),
+            countPurchased: document.getElementById('count-purchased'),
+            countTotal: document.getElementById('count-total'),
+            progressBar: document.getElementById('progress-bar'),
+            tabBtns: document.querySelectorAll('.tab-btn'),
+            toastContainer: document.getElementById('toast-container'),
+            confirmModal: document.getElementById('confirm-modal'),
+            modalTitle: document.getElementById('modal-title'),
+            modalMessage: document.getElementById('modal-message'),
+            modalCancel: document.getElementById('modal-cancel'),
+            modalConfirm: document.getElementById('modal-confirm'),
+            openExportBtn: document.getElementById('open-export-btn'),
+            exportModal: document.getElementById('export-modal'),
+            closeExportModal: document.getElementById('close-export-modal'),
+            exportPreviewText: document.getElementById('export-preview-text'),
+            copyExportBtn: document.getElementById('copy-export-btn'),
+            copyExportLabel: document.getElementById('copy-export-label'),
+            shareExportBtn: document.getElementById('share-export-btn')
+        };
+
+        async function init() {
+            populateCategorySelect();
+            setupEventListeners();
+            render();
+            lucide.createIcons();
+            await loadItemsFromSupabase();
+            subscribeToRealtimeChanges();
+        }
+
+        function setSyncStatus(text, isError = false) {
+            dom.syncStatus.textContent = text;
+            dom.syncStatus.className = isError
+                ? 'text-amber-200 text-xs sm:text-sm mt-0.5 font-medium'
+                : 'text-emerald-100 text-xs sm:text-sm mt-0.5';
+        }
+
+        async function loadItemsFromSupabase({ silent = false } = {}) {
+            if (!silent) setSyncStatus('13 pasillos · Sincronizando...');
+            const { data, error } = await supabaseClient
+                .from('shopping_items')
+                .select('*')
+                .order('position', { ascending: true });
+
+            if (error) {
+                console.error('Error cargando desde Supabase:', error);
+                setSyncStatus('13 pasillos · Error de conexión', true);
+                if (!silent) showToast('No se pudo cargar desde Supabase', 'alert-circle');
+                return;
+            }
+
+            if (!data || data.length === 0) {
+                if (isSeedingInitial) return;
+                isSeedingInitial = true;
+                const initial = buildInitialItems();
+                const { error: seedError } = await supabaseClient
+                    .from('shopping_items')
+                    .insert(initial);
+                isSeedingInitial = false;
+
+                if (seedError) {
+                    console.error('Error insertando lista inicial:', seedError);
+                    setSyncStatus('13 pasillos · Error al inicializar', true);
+                    return;
+                }
+                state.items = initial;
+            } else {
+                state.items = data;
+            }
+
+            setSyncStatus(
+                realtimeChannel?.state === 'joined'
+                    ? '13 pasillos · Tiempo real activo'
+                    : '13 pasillos · Guardado en Supabase'
+            );
+            render();
+        }
+
+        function subscribeToRealtimeChanges() {
+            if (realtimeChannel) {
+                supabaseClient.removeChannel(realtimeChannel);
+                realtimeChannel = null;
+            }
+
+            realtimeChannel = supabaseClient
+                .channel('shopping_items_realtime')
+                .on(
+                    'postgres_changes',
+                    { event: '*', schema: 'public', table: 'shopping_items' },
+                    async (payload) => {
+                        if (isSeedingInitial) return;
+
+                        if (payload.eventType === 'INSERT' && payload.new) {
+                            const exists = state.items.some(i => i.id === payload.new.id);
+                            if (!exists) {
+                                state.items.unshift(payload.new);
+                                state.items.sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
+                                render();
+                            }
+                        } else if (payload.eventType === 'UPDATE' && payload.new) {
+                            const idx = state.items.findIndex(i => i.id === payload.new.id);
+                            if (idx !== -1) {
+                                state.items[idx] = { ...state.items[idx], ...payload.new };
+                                render();
+                            } else {
+                                await loadItemsFromSupabase({ silent: true });
+                            }
+                        } else if (payload.eventType === 'DELETE' && payload.old?.id) {
+                            state.items = state.items.filter(i => i.id !== payload.old.id);
+                            render();
+                        } else {
+                            await loadItemsFromSupabase({ silent: true });
+                        }
+                    }
+                )
+                .subscribe((status) => {
+                    if (status === 'SUBSCRIBED') {
+                        setSyncStatus('13 pasillos · Tiempo real activo');
+                    }
+                });
+        }
+
+        function populateCategorySelect() {
+            dom.catSelect.innerHTML = CATEGORIES.map(cat => 
+                `<option value="${cat.id}">${cat.emoji} ${cat.name}</option>`
+            ).join('');
+        }
+
+        function normalizeText(str) {
+            return str
+                .toLowerCase()
+                .normalize("NFD")
+                .replace(/[\u0300-\u036f]/g, "")
+                .trim();
+        }
+
+        function detectCategory(productName) {
+            const cleanName = normalizeText(productName);
+            if (!cleanName) return null;
+
+            for (const cat of CATEGORIES) {
+                for (const kw of cat.keywords) {
+                    const cleanKw = normalizeText(kw);
+                    if (cleanName === cleanKw || cleanName.includes(cleanKw)) {
+                        return cat.id;
+                    }
+                }
+            }
+            return null;
+        }
+
+        function showToast(message, icon = 'check-circle-2') {
+            const toast = document.createElement('div');
+            toast.className = 'bg-slate-800/95 text-white px-4 py-3 rounded-xl shadow-lg text-sm font-medium flex items-center gap-2.5 animate-item backdrop-blur-xs';
+            toast.innerHTML = `
+                <i data-lucide="${icon}" class="w-4 h-4 text-emerald-400 shrink-0"></i>
+                <span>${message}</span>
+            `;
+            dom.toastContainer.appendChild(toast);
+            lucide.createIcons({ root: toast });
+
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(8px)';
+                toast.style.transition = 'all 0.25s ease';
+                setTimeout(() => toast.remove(), 250);
+            }, 2200);
+        }
+
+        function openConfirmModal({ title, message, confirmText = 'Confirmar', isDanger = false, onConfirm }) {
+            dom.modalTitle.textContent = title;
+            dom.modalMessage.textContent = message;
+            dom.modalConfirm.textContent = confirmText;
+
+            dom.modalConfirm.className = isDanger
+                ? 'px-4 py-2.5 rounded-xl text-sm font-semibold text-white bg-rose-600 hover:bg-rose-700 shadow-sm transition cursor-pointer'
+                : 'px-4 py-2.5 rounded-xl text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 shadow-sm transition cursor-pointer';
+
+            dom.confirmModal.classList.remove('hidden');
+            dom.confirmModal.classList.add('flex');
+
+            const close = () => {
+                dom.confirmModal.classList.add('hidden');
+                dom.confirmModal.classList.remove('flex');
+                dom.modalConfirm.onclick = null;
+                dom.modalCancel.onclick = null;
+            };
+
+            dom.modalCancel.onclick = close;
+            dom.modalConfirm.onclick = () => {
+                close();
+                onConfirm();
+            };
+        }
+
+        function setupEventListeners() {
+            dom.nameInput.addEventListener('input', (e) => {
+                const val = e.target.value;
+                if (!val.trim()) {
+                    state.manualCategorySelected = false;
+                    dom.autoCatBadge.classList.add('hidden');
+                    return;
+                }
+
+                if (!state.manualCategorySelected) {
+                    const detected = detectCategory(val);
+                    if (detected) {
+                        dom.catSelect.value = detected;
+                        dom.autoCatBadge.classList.remove('hidden');
+                    } else {
+                        dom.autoCatBadge.classList.add('hidden');
+                    }
+                }
+            });
+
+            dom.catSelect.addEventListener('change', () => {
+                state.manualCategorySelected = true;
+                dom.autoCatBadge.classList.add('hidden');
+            });
+
+            dom.form.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const name = dom.nameInput.value.trim();
+                const qty = dom.qtyInput.value.trim();
+                const category = dom.catSelect.value;
+
+                if (!name) return;
+
+                const minPos = state.items.reduce((min, item) => Math.min(min, item.position ?? 0), 1);
+                const newItem = {
+                    id: `item_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+                    name,
+                    qty,
+                    category,
+                    purchased: false,
+                    position: minPos - 1
+                };
+
+                state.items.unshift(newItem);
+                dom.nameInput.value = '';
+                dom.qtyInput.value = '';
+                state.manualCategorySelected = false;
+                dom.autoCatBadge.classList.add('hidden');
+                dom.nameInput.focus();
+
+                if (state.activeTab === 'purchased') {
+                    setActiveTab('all');
+                }
+
+                render();
+
+                const { error } = await supabaseClient
+                    .from('shopping_items')
+                    .insert(newItem);
+
+                if (error) {
+                    console.error('Error al añadir:', error);
+                    showToast('Error al guardar en Supabase', 'alert-circle');
+                    await loadItemsFromSupabase();
+                    return;
+                }
+
+                showToast(`"${name}" añadido a la lista`, 'plus-circle');
+            });
+
+            dom.searchInput.addEventListener('input', (e) => {
+                state.searchQuery = e.target.value;
+                dom.clearSearchBtn.classList.toggle('hidden', !state.searchQuery);
+                render();
+            });
+
+            dom.clearSearchBtn.addEventListener('click', () => {
+                state.searchQuery = '';
+                dom.searchInput.value = '';
+                dom.clearSearchBtn.classList.add('hidden');
+                render();
+            });
+
+            dom.tabBtns.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    setActiveTab(btn.dataset.tab);
+                    render();
+                });
+            });
+
+            dom.togglePurchasedBtn.addEventListener('click', () => {
+                state.purchasedCollapsed = !state.purchasedCollapsed;
+                dom.purchasedGroups.classList.toggle('hidden', state.purchasedCollapsed);
+                dom.purchasedChevron.style.transform = state.purchasedCollapsed ? 'rotate(-90deg)' : 'rotate(0deg)';
+            });
+
+            dom.restoreAllBtn.addEventListener('click', () => {
+                const purchasedCount = state.items.filter(i => i.purchased).length;
+                if (purchasedCount === 0) return;
+
+                openConfirmModal({
+                    title: 'Reponer todo',
+                    message: `¿Quieres pasar los ${purchasedCount} productos de "Ya lo tengo" de vuelta a "Por comprar"?`,
+                    confirmText: 'Reponer todo',
+                    onConfirm: async () => {
+                        state.items = state.items.map(item => ({ ...item, purchased: false }));
+                        render();
+
+                        const { error } = await supabaseClient
+                            .from('shopping_items')
+                            .update({ purchased: false, updated_at: new Date().toISOString() })
+                            .eq('purchased', true);
+
+                        if (error) {
+                            console.error('Error al reponer todo:', error);
+                            showToast('Error al actualizar en Supabase', 'alert-circle');
+                            await loadItemsFromSupabase();
+                            return;
+                        }
+
+                        showToast('Todos los productos han vuelto a "Por comprar"', 'rotate-ccw');
+                    }
+                });
+            });
+
+            dom.resetDefaultBtn.addEventListener('click', () => {
+                openConfirmModal({
+                    title: 'Restaurar lista base',
+                    message: 'Se reemplazará la lista en la nube por tu listado completo original de 164 productos todos en "Por comprar". ¿Continuar?',
+                    confirmText: 'Restaurar lista',
+                    onConfirm: async () => {
+                        isSeedingInitial = true;
+                        const freshItems = buildInitialItems();
+                        state.items = freshItems;
+                        state.selectedCategoryFilter = 'all';
+                        state.searchQuery = '';
+                        dom.searchInput.value = '';
+                        dom.clearSearchBtn.classList.add('hidden');
+                        setActiveTab('all');
+                        render();
+
+                        const { error: delError } = await supabaseClient
+                            .from('shopping_items')
+                            .delete()
+                            .neq('id', '');
+
+                        if (delError) {
+                            isSeedingInitial = false;
+                            console.error('Error limpiando tabla:', delError);
+                            showToast('Error al restaurar en Supabase', 'alert-circle');
+                            await loadItemsFromSupabase();
+                            return;
+                        }
+
+                        const { error: insError } = await supabaseClient
+                            .from('shopping_items')
+                            .insert(freshItems);
+
+                        isSeedingInitial = false;
+
+                        if (insError) {
+                            console.error('Error insertando lista base:', insError);
+                            showToast('Error al insertar lista base', 'alert-circle');
+                            await loadItemsFromSupabase();
+                            return;
+                        }
+
+                        showToast('Lista base de 164 productos restaurada', 'refresh-cw');
+                    }
+                });
+            });
+
+            dom.openExportBtn.addEventListener('click', openExportPreview);
+            dom.closeExportModal.addEventListener('click', closeExportPreview);
+            dom.exportModal.addEventListener('click', (e) => {
+                if (e.target === dom.exportModal) closeExportPreview();
+            });
+            dom.copyExportBtn.addEventListener('click', copyExportedText);
+            dom.shareExportBtn.addEventListener('click', shareExportedText);
+        }
+
+        function generatePendingExportText() {
+            const allPending = state.items.filter(item => !item.purchased);
+            if (allPending.length === 0) return '';
+
+            const labelCount = allPending.length === 1 ? '1 producto' : `${allPending.length} productos`;
+            const lines = [`🛒 *Lista de la compra (${labelCount})*`];
+
+            CATEGORIES.forEach(cat => {
+                const catItems = allPending.filter(item => item.category === cat.id);
+                if (catItems.length === 0) return;
+
+                lines.push('');
+                lines.push(`${cat.emoji} *${cat.name}*`);
+                catItems.forEach(item => {
+                    const qtySuffix = item.qty ? ` (${item.qty})` : '';
+                    lines.push(`• ${item.name}${qtySuffix}`);
+                });
+            });
+
+            return lines.join('\n');
+        }
+
+        function openExportPreview() {
+            const formattedText = generatePendingExportText();
+            if (!formattedText) {
+                showToast('No tienes ningún producto pendiente para exportar', 'info');
+                return;
+            }
+
+            dom.exportPreviewText.value = formattedText;
+            resetCopyButtonState();
+            dom.exportModal.classList.remove('hidden');
+            dom.exportModal.classList.add('flex');
+            lucide.createIcons({ root: dom.exportModal });
+        }
+
+        function closeExportPreview() {
+            dom.exportModal.classList.add('hidden');
+            dom.exportModal.classList.remove('flex');
+        }
+
+        function resetCopyButtonState() {
+            dom.copyExportLabel.textContent = 'Copiar al portapapeles';
+            dom.copyExportBtn.className = 'px-4 py-3 rounded-xl text-sm font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 active:scale-[0.99] transition flex items-center justify-center gap-2 cursor-pointer';
+        }
+
+        function copyExportedText() {
+            const textarea = dom.exportPreviewText;
+            textarea.focus();
+            textarea.select();
+            textarea.setSelectionRange(0, textarea.value.length);
+
+            let copied = false;
+            try {
+                copied = document.execCommand('copy');
+            } catch (err) {
+                copied = false;
+            }
+
+            if (copied) {
+                dom.copyExportLabel.textContent = '¡Copiado!';
+                dom.copyExportBtn.className = 'px-4 py-3 rounded-xl text-sm font-semibold text-emerald-800 bg-emerald-100 border border-emerald-300 transition flex items-center justify-center gap-2 cursor-pointer';
+                showToast('Lista copiada al portapapeles', 'check-circle-2');
+                setTimeout(resetCopyButtonState, 2200);
+            } else {
+                showToast('Selecciona el texto y cópialo manualmente', 'alert-circle');
+            }
+        }
+
+        async function shareExportedText() {
+            const text = dom.exportPreviewText.value;
+            if (!text) return;
+
+            if (navigator.share) {
+                try {
+                    await navigator.share({
+                        title: 'Mi Lista del Súper',
+                        text: text
+                    });
+                    closeExportPreview();
+                    return;
+                } catch (err) {
+                    if (err && err.name === 'AbortError') return;
+                }
+            }
+
+            const whatsappUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`;
+            window.open(whatsappUrl, '_blank', 'noopener,noreferrer');
+            showToast('Abriendo WhatsApp para compartir...', 'send');
+        }
+
+        function setActiveTab(tab) {
+            state.activeTab = tab;
+            dom.tabBtns.forEach(btn => {
+                const isActive = btn.dataset.tab === tab;
+                btn.className = isActive
+                    ? 'tab-btn flex-1 sm:flex-initial px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition bg-white text-emerald-700 shadow-xs cursor-pointer'
+                    : 'tab-btn flex-1 sm:flex-initial px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition text-slate-600 hover:text-slate-900 cursor-pointer';
+            });
+        }
+
+        window.toggleItemStatus = async function(id) {
+            const item = state.items.find(i => i.id === id);
+            if (!item) return;
+            const nextPurchased = !item.purchased;
+            item.purchased = nextPurchased;
+            render();
+
+            const { error } = await supabaseClient
+                .from('shopping_items')
+                .update({ purchased: nextPurchased, updated_at: new Date().toISOString() })
+                .eq('id', id);
+
+            if (error) {
+                console.error('Error actualizando estado:', error);
+                showToast('Error al guardar cambio', 'alert-circle');
+                await loadItemsFromSupabase();
+                return;
+            }
+
+            if (nextPurchased) {
+                showToast(`✓ ${item.name} → Ya lo tengo`, 'shopping-bag');
+            } else {
+                showToast(`↩ ${item.name} → Por comprar`, 'rotate-ccw');
+            }
+        };
+
+        window.deleteItem = async function(id, event) {
+            event.stopPropagation();
+            const item = state.items.find(i => i.id === id);
+            if (!item) return;
+
+            state.items = state.items.filter(i => i.id !== id);
+            render();
+
+            const { error } = await supabaseClient
+                .from('shopping_items')
+                .delete()
+                .eq('id', id);
+
+            if (error) {
+                console.error('Error eliminando producto:', error);
+                showToast('Error al eliminar en Supabase', 'alert-circle');
+                await loadItemsFromSupabase();
+                return;
+            }
+
+            showToast(`Eliminado: ${item.name}`, 'trash-2');
+        };
+
+        window.selectCategoryFilter = function(catId) {
+            state.selectedCategoryFilter = catId;
+            render();
+        };
+
+        function escapeHtml(str) {
+            const div = document.createElement('div');
+            div.textContent = str;
+            return div.innerHTML;
+        }
+
+        function render() {
+            renderProgress();
+            renderCategoryChips();
+
+            const normalizedQuery = normalizeText(state.searchQuery);
+            const filteredItems = state.items.filter(item => {
+                const matchesCat = state.selectedCategoryFilter === 'all' || item.category === state.selectedCategoryFilter;
+                const matchesSearch = !normalizedQuery || normalizeText(item.name).includes(normalizedQuery);
+                return matchesCat && matchesSearch;
+            });
+
+            const pendingItems = filteredItems.filter(i => !i.purchased);
+            const purchasedItems = filteredItems.filter(i => i.purchased);
+
+            dom.pendingSection.classList.toggle('hidden', state.activeTab === 'purchased');
+            dom.purchasedSection.classList.toggle('hidden', state.activeTab === 'pending');
+
+            renderPendingGroups(pendingItems);
+            renderPurchasedGroups(purchasedItems);
+
+            lucide.createIcons();
+        }
+
+        function renderProgress() {
+            const total = state.items.length;
+            const purchased = state.items.filter(i => i.purchased).length;
+            const percentage = total === 0 ? 0 : Math.round((purchased / total) * 100);
+
+            dom.countPurchased.textContent = purchased;
+            dom.countTotal.textContent = total;
+            dom.progressBar.style.width = `${percentage}%`;
+        }
+
+        function renderCategoryChips() {
+            const counts = {};
+            state.items.forEach(item => {
+                if (state.activeTab === 'pending' && item.purchased) return;
+                if (state.activeTab === 'purchased' && !item.purchased) return;
+                counts[item.category] = (counts[item.category] || 0) + 1;
+            });
+
+            const visibleTotal = Object.values(counts).reduce((acc, n) => acc + n, 0);
+            const allActive = state.selectedCategoryFilter === 'all';
+
+            let html = `
+                <button 
+                    type="button"
+                    onclick="selectCategoryFilter('all')"
+                    class="shrink-0 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition flex items-center gap-1.5 border cursor-pointer ${
+                        allActive 
+                        ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs' 
+                        : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                    }"
+                >
+                    <span>Todas</span>
+                    <span class="text-[11px] px-1.5 py-0.2 rounded-full ${allActive ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-500'}">${visibleTotal}</span>
+                </button>
+            `;
+
+            CATEGORIES.forEach(cat => {
+                const count = counts[cat.id] || 0;
+                const isActive = state.selectedCategoryFilter === cat.id;
+                html += `
+                    <button 
+                        type="button"
+                        onclick="selectCategoryFilter('${cat.id}')"
+                        class="shrink-0 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition flex items-center gap-1.5 border cursor-pointer ${
+                            isActive 
+                            ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs' 
+                            : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                        }"
+                    >
+                        <span>${cat.emoji}</span>
+                        <span>${cat.name}</span>
+                        ${count > 0 ? `<span class="text-[11px] px-1.5 rounded-full ${isActive ? 'bg-white/25 text-white' : 'bg-slate-100 text-slate-600'}">${count}</span>` : ''}
+                    </button>
+                `;
+            });
+
+            dom.categoryChips.innerHTML = html;
+        }
+
+        function renderPendingGroups(pendingItems) {
+            dom.pendingBadge.textContent = pendingItems.length;
+
+            if (pendingItems.length === 0) {
+                dom.pendingGroups.innerHTML = '';
+                dom.emptyPending.classList.remove('hidden');
+                return;
+            }
+
+            dom.emptyPending.classList.add('hidden');
+
+            let html = '';
+            CATEGORIES.forEach(cat => {
+                const catItems = pendingItems.filter(item => item.category === cat.id);
+                if (catItems.length === 0) return;
+
+                html += `
+                    <div class="bg-white rounded-2xl shadow-xs border ${cat.border} overflow-hidden animate-item">
+                        <div class="${cat.headerBg} px-4 py-2.5 border-b ${cat.border} flex items-center justify-between">
+                            <div class="flex items-center gap-2">
+                                <span class="text-lg leading-none">${cat.emoji}</span>
+                                <h3 class="font-bold text-sm sm:text-base ${cat.badgeText}">${cat.name}</h3>
+                            </div>
+                            <span class="text-xs font-bold ${cat.badgeBg} ${cat.badgeText} px-2.5 py-0.5 rounded-full">
+                                ${catItems.length}
+                            </span>
+                        </div>
+
+                        <ul class="divide-y divide-slate-100">
+                            ${catItems.map(item => `
+                                <li 
+                                    onclick="toggleItemStatus('${item.id}')"
+                                    class="group flex items-center justify-between gap-3 px-4 py-3.5 hover:bg-emerald-50/40 active:bg-emerald-50 transition cursor-pointer select-none"
+                                >
+                                    <div class="flex items-center gap-3.5 min-w-0 flex-1">
+                                        <button 
+                                            type="button"
+                                            aria-label="Marcar como comprado"
+                                            class="w-7 h-7 rounded-xl border-2 border-slate-300 group-hover:border-emerald-500 flex items-center justify-center shrink-0 transition bg-white"
+                                        >
+                                            <i data-lucide="check" class="w-4 h-4 text-emerald-600 opacity-0 group-hover:opacity-40 transition"></i>
+                                        </button>
+
+                                        <div class="min-w-0 flex-1">
+                                            <p class="font-semibold text-slate-800 text-base truncate">${escapeHtml(item.name)}</p>
+                                        </div>
+                                    </div>
+
+                                    <div class="flex items-center gap-2 shrink-0">
+                                        ${item.qty ? `
+                                            <span class="text-xs sm:text-sm font-semibold bg-slate-100 text-slate-600 px-2.5 py-1 rounded-lg">
+                                                ${escapeHtml(item.qty)}
+                                            </span>
+                                        ` : ''}
+
+                                        <button 
+                                            type="button"
+                                            onclick="deleteItem('${item.id}', event)"
+                                            title="Eliminar producto"
+                                            class="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition cursor-pointer"
+                                        >
+                                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                        </button>
+                                    </div>
+                                </li>
+                            `).join('')}
+                        </ul>
+                    </div>
+                `;
+            });
+
+            dom.pendingGroups.innerHTML = html;
+        }
+
+        function renderPurchasedGroups(purchasedItems) {
+            dom.purchasedBadge.textContent = purchasedItems.length;
+
+            const totalPurchased = state.items.filter(i => i.purchased).length;
+            dom.restoreAllBtn.classList.toggle('hidden', totalPurchased === 0);
+
+            if (purchasedItems.length === 0) {
+                dom.purchasedGroups.innerHTML = `
+                    <div class="text-center py-6 px-4 bg-white/60 rounded-2xl border border-slate-200/60 text-slate-400 text-sm">
+                        Aún no has marcado ningún producto en "Ya lo tengo".
+                    </div>
+                `;
+                return;
+            }
+
+            let html = '';
+            CATEGORIES.forEach(cat => {
+                const catItems = purchasedItems.filter(item => item.category === cat.id);
+                if (catItems.length === 0) return;
+
+                html += `
+                    <div class="bg-white/80 rounded-2xl border border-slate-200/80 overflow-hidden animate-item">
+                        <div class="bg-slate-100/80 px-4 py-2 border-b border-slate-200/70 flex items-center justify-between">
+                            <div class="flex items-center gap-2">
+                                <span class="text-base leading-none opacity-80">${cat.emoji}</span>
+                                <h3 class="font-semibold text-xs sm:text-sm text-slate-600">${cat.name}</h3>
+                            </div>
+                            <span class="text-xs font-bold bg-slate-200 text-slate-600 px-2 py-0.5 rounded-full">
+                                ${catItems.length}
+                            </span>
+                        </div>
+
+                        <ul class="divide-y divide-slate-100">
+                            ${catItems.map(item => `
+                                <li 
+                                    onclick="toggleItemStatus('${item.id}')"
+                                    class="flex items-center justify-between gap-3 px-4 py-3 hover:bg-white transition cursor-pointer select-none"
+                                >
+                                    <div class="flex items-center gap-3 min-w-0 flex-1">
+                                        <div class="w-7 h-7 rounded-xl bg-emerald-500 text-white flex items-center justify-center shrink-0 shadow-2xs">
+                                            <i data-lucide="check" class="w-4 h-4 stroke-[3]"></i>
+                                        </div>
+
+                                        <div class="min-w-0 flex-1">
+                                            <p class="font-medium text-slate-400 line-through text-sm sm:text-base truncate">
+                                                ${escapeHtml(item.name)}
+                                            </p>
+                                        </div>
+                                    </div>
+
+                                    <div class="flex items-center gap-1.5 shrink-0">
+                                        ${item.qty ? `
+                                            <span class="text-xs text-slate-400 bg-slate-100 px-2 py-0.5 rounded-md">
+                                                ${escapeHtml(item.qty)}
+                                            </span>
+                                        ` : ''}
+
+                                        <span class="text-xs font-semibold text-emerald-600 bg-emerald-50 px-2.5 py-1.5 rounded-lg hidden sm:inline-flex items-center gap-1">
+                                            <i data-lucide="rotate-ccw" class="w-3 h-3"></i>
+                                            Reponer
+                                        </span>
+
+                                        <button 
+                                            type="button"
+                                            onclick="deleteItem('${item.id}', event)"
+                                            title="Eliminar producto"
+                                            class="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition cursor-pointer"
+                                        >
+                                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                        </button>
+                                    </div>
+                                </li>
+                            `).join('')}
+                        </ul>
+                    </div>
+                `;
+            });
+
+            dom.purchasedGroups.innerHTML = html;
+        }
+
+        window.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+</html>
