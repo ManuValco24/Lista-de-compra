@@ -1,0 +1,1828 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#059669" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Mi Lista del Súper</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-muted: #f1f5f9;
+      --text: #0f172a;
+      --text-muted: #64748b;
+      --border: #e2e8f0;
+      --primary: #059669;
+      --primary-hover: #047857;
+      --primary-soft: #ecfdf5;
+      --danger: #e11d48;
+      --danger-soft: #fff1f2;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+      --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.08);
+      --radius-lg: 16px;
+      --radius-md: 12px;
+      --radius-sm: 8px;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      padding-bottom: 90px;
+    }
+
+    .container {
+      max-width: 760px;
+      margin: 0 auto;
+      padding: 0 16px;
+    }
+
+    /* Login screen (solo si aún no hay sesión guardada) */
+    .login-screen {
+      min-height: 100vh;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px 16px;
+      background: linear-gradient(160deg, #ecfdf5 0%, #f8fafc 55%, #f1f5f9 100%);
+    }
+
+    .login-card {
+      width: 100%;
+      max-width: 410px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 26px 22px;
+      box-shadow: var(--shadow-md);
+    }
+
+    .login-brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .login-logo {
+      width: 48px;
+      height: 48px;
+      border-radius: 14px;
+      background: linear-gradient(135deg, #059669 0%, #0d9488 100%);
+      color: #ffffff;
+      display: grid;
+      place-items: center;
+      font-size: 24px;
+      flex-shrink: 0;
+    }
+
+    .login-title {
+      margin: 0;
+      font-size: 1.3rem;
+      font-weight: 800;
+    }
+
+    .login-sub {
+      margin: 2px 0 0;
+      font-size: 0.84rem;
+      color: var(--text-muted);
+    }
+
+    .field-group {
+      margin-bottom: 14px;
+    }
+
+    .field-label {
+      display: block;
+      font-size: 0.84rem;
+      font-weight: 700;
+      margin-bottom: 6px;
+      color: var(--text);
+    }
+
+    .field-input {
+      width: 100%;
+      padding: 12px 14px;
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius-md);
+      font-size: 0.96rem;
+      color: var(--text);
+      background: var(--surface);
+      outline: none;
+      transition: border-color 0.15s;
+    }
+
+    .field-input:focus {
+      border-color: var(--primary);
+    }
+
+    .login-error {
+      background: var(--danger-soft);
+      color: var(--danger);
+      border: 1px solid #fecdd3;
+      border-radius: var(--radius-sm);
+      padding: 9px 12px;
+      font-size: 0.83rem;
+      font-weight: 600;
+      margin-bottom: 14px;
+      display: none;
+    }
+
+    .login-error.show {
+      display: block;
+    }
+
+    .btn-login {
+      width: 100%;
+      background: var(--primary);
+      color: #ffffff;
+      border: none;
+      border-radius: var(--radius-md);
+      padding: 12px 16px;
+      font-size: 0.96rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+
+    .btn-login:hover {
+      background: var(--primary-hover);
+    }
+
+    .quick-users {
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    .quick-pills {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 8px;
+    }
+
+    .quick-pill {
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 999px;
+      padding: 5px 11px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .quick-pill:hover {
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+
+    /* App wrapper */
+    #appView {
+      display: none;
+    }
+
+    /* Header */
+    header {
+      background: linear-gradient(135deg, #059669 0%, #0d9488 100%);
+      color: #ffffff;
+      padding: 18px 0 20px;
+      box-shadow: var(--shadow-md);
+      position: sticky;
+      top: 0;
+      z-index: 30;
+    }
+
+    .header-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .brand-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.2);
+      display: grid;
+      place-items: center;
+      font-size: 22px;
+      flex-shrink: 0;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 1.2rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .subtitle {
+      font-size: 0.78rem;
+      opacity: 0.95;
+      margin: 2px 0 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .sync-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(255, 255, 255, 0.16);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      margin-top: 6px;
+    }
+
+    .sync-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #86efac;
+    }
+
+    .sync-dot.syncing {
+      background: #fde047;
+    }
+
+    .sync-dot.error {
+      background: #fda4af;
+    }
+
+    .header-actions {
+      display: flex;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .btn-ghost-light {
+      background: rgba(255, 255, 255, 0.16);
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      border-radius: 10px;
+      padding: 7px 10px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s;
+      white-space: nowrap;
+    }
+
+    .btn-ghost-light:hover {
+      background: rgba(255, 255, 255, 0.26);
+    }
+
+    /* Progress bar */
+    .progress-card {
+      background: rgba(255, 255, 255, 0.14);
+      border-radius: 12px;
+      padding: 10px 12px;
+    }
+
+    .progress-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.8rem;
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+
+    .progress-track {
+      height: 8px;
+      background: rgba(255, 255, 255, 0.25);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: #ffffff;
+      border-radius: 999px;
+      width: 0%;
+      transition: width 0.25s ease;
+    }
+
+    /* Add form */
+    .add-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 14px;
+      margin-top: 16px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .add-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .input-main {
+      flex: 1 1 210px;
+      padding: 11px 14px;
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius-md);
+      font-size: 0.95rem;
+      color: var(--text);
+      background: var(--surface);
+      outline: none;
+      transition: border-color 0.15s;
+    }
+
+    .input-main:focus {
+      border-color: var(--primary);
+    }
+
+    .select-cat {
+      flex: 1 1 190px;
+      padding: 11px 12px;
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius-md);
+      font-size: 0.9rem;
+      color: var(--text);
+      background: var(--surface);
+      outline: none;
+      cursor: pointer;
+    }
+
+    .select-cat:focus {
+      border-color: var(--primary);
+    }
+
+    .btn-add {
+      flex: 0 0 auto;
+      background: var(--primary);
+      color: #ffffff;
+      border: none;
+      border-radius: var(--radius-md);
+      padding: 11px 18px;
+      font-size: 0.92rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s, transform 0.1s;
+    }
+
+    .btn-add:hover {
+      background: var(--primary-hover);
+    }
+
+    .btn-add:active {
+      transform: scale(0.98);
+    }
+
+    .auto-hint {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      margin-top: 8px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* Search & Filters */
+    .controls {
+      margin-top: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .search-tabs-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .search-wrap {
+      position: relative;
+      flex: 1 1 220px;
+    }
+
+    .search-input {
+      width: 100%;
+      padding: 9px 34px 9px 34px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background: var(--surface);
+      font-size: 0.9rem;
+      color: var(--text);
+      outline: none;
+    }
+
+    .search-input:focus {
+      border-color: var(--primary);
+    }
+
+    .search-icon {
+      position: absolute;
+      left: 11px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-muted);
+      font-size: 0.9rem;
+      pointer-events: none;
+    }
+
+    .clear-search {
+      position: absolute;
+      right: 8px;
+      top: 50%;
+      transform: translateY(-50%);
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      cursor: pointer;
+      font-size: 1rem;
+      display: none;
+    }
+
+    .tabs {
+      display: flex;
+      background: var(--surface-muted);
+      padding: 4px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+    }
+
+    .tab-btn {
+      border: none;
+      background: transparent;
+      padding: 6px 12px;
+      border-radius: 9px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .tab-btn.active {
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: var(--shadow-sm);
+    }
+
+    /* Category chips */
+    .chips-scroll {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+      scrollbar-width: none;
+    }
+
+    .chips-scroll::-webkit-scrollbar {
+      display: none;
+    }
+
+    .chip {
+      flex: 0 0 auto;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-muted);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.15s;
+    }
+
+    .chip.active {
+      background: var(--text);
+      color: #ffffff;
+      border-color: var(--text);
+    }
+
+    /* Section Headers */
+    .section-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin: 22px 0 12px;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .section-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 1.05rem;
+      font-weight: 700;
+      margin: 0;
+    }
+
+    .badge-count {
+      background: var(--primary-soft);
+      color: var(--primary);
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 2px 9px;
+      border-radius: 999px;
+    }
+
+    .badge-count.muted {
+      background: var(--surface-muted);
+      color: var(--text-muted);
+    }
+
+    .section-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .btn-action {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 7px 12px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      box-shadow: var(--shadow-sm);
+      transition: all 0.15s;
+    }
+
+    .btn-action:hover {
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+
+    .btn-action.primary {
+      background: var(--primary-soft);
+      border-color: #a7f3d0;
+      color: var(--primary-hover);
+    }
+
+    /* Category Cards */
+    .category-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      margin-bottom: 12px;
+      overflow: hidden;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .category-header {
+      padding: 11px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--border);
+      background: #fcfcfd;
+    }
+
+    .category-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      font-size: 0.9rem;
+    }
+
+    .cat-pill {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      display: grid;
+      place-items: center;
+      font-size: 15px;
+    }
+
+    .cat-count {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      background: var(--surface-muted);
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+
+    .item-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    .item-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 11px 14px;
+      border-bottom: 1px solid var(--border);
+      gap: 10px;
+      cursor: pointer;
+      transition: background 0.12s;
+      user-select: none;
+    }
+
+    .item-row:last-child {
+      border-bottom: none;
+    }
+
+    .item-row:hover {
+      background: #f8fafc;
+    }
+
+    .item-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .checkbox-circle {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      border: 2px solid #cbd5e1;
+      flex-shrink: 0;
+      display: grid;
+      place-items: center;
+      transition: all 0.15s;
+    }
+
+    .item-row.checked .checkbox-circle {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .item-name {
+      font-size: 0.94rem;
+      font-weight: 500;
+      word-break: break-word;
+    }
+
+    .item-row.checked .item-name {
+      text-decoration: line-through;
+      color: var(--text-muted);
+    }
+
+    .btn-del {
+      background: none;
+      border: none;
+      color: #94a3b8;
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      font-size: 1rem;
+      flex-shrink: 0;
+      transition: all 0.15s;
+    }
+
+    .btn-del:hover {
+      background: var(--danger-soft);
+      color: var(--danger);
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 30px 16px;
+      background: var(--surface);
+      border: 1px dashed var(--border);
+      border-radius: var(--radius-lg);
+      color: var(--text-muted);
+      font-size: 0.9rem;
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+      backdrop-filter: blur(2px);
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal {
+      background: var(--surface);
+      border-radius: 18px;
+      width: 100%;
+      max-width: 520px;
+      max-height: 85vh;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 20px 40px rgba(15, 23, 42, 0.22);
+      overflow: hidden;
+    }
+
+    .modal-header {
+      padding: 16px 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .modal-title {
+      margin: 0;
+      font-size: 1.05rem;
+      font-weight: 700;
+    }
+
+    .modal-close {
+      background: var(--surface-muted);
+      border: none;
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      cursor: pointer;
+      font-size: 1rem;
+      color: var(--text-muted);
+    }
+
+    .modal-body {
+      padding: 16px 18px;
+      overflow-y: auto;
+    }
+
+    .export-textarea {
+      width: 100%;
+      height: 260px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.84rem;
+      line-height: 1.45;
+      color: var(--text);
+      background: var(--bg);
+      resize: none;
+      outline: none;
+    }
+
+    .modal-footer {
+      padding: 14px 18px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      gap: 10px;
+      justify-content: flex-end;
+      flex-wrap: wrap;
+    }
+
+    .btn-whatsapp {
+      background: #16a34a;
+      color: #ffffff;
+      border: none;
+      border-radius: 10px;
+      padding: 10px 16px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .btn-copy {
+      background: var(--text);
+      color: #ffffff;
+      border: none;
+      border-radius: 10px;
+      padding: 10px 16px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 22px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: #0f172a;
+      color: #ffffff;
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      box-shadow: var(--shadow-md);
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.2s ease;
+      z-index: 60;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+  <!-- Pantalla de inicio de sesión (solo se muestra la primera vez) -->
+  <section class="login-screen" id="loginScreen">
+    <div class="login-card">
+      <div class="login-brand">
+        <div class="login-logo">🛒</div>
+        <div>
+          <h1 class="login-title">Mi Lista del Súper</h1>
+          <p class="login-sub">Entra una vez y tu sesión quedará guardada</p>
+        </div>
+      </div>
+
+      <form id="loginForm">
+        <div class="field-group">
+          <label class="field-label" for="loginUsername">Usuario</label>
+          <input
+            type="text"
+            id="loginUsername"
+            class="field-input"
+            placeholder="Marian o Manuel y Jesús"
+            autocomplete="username"
+            required
+          />
+        </div>
+
+        <div class="field-group">
+          <label class="field-label" for="loginPassword">Contraseña</label>
+          <input
+            type="password"
+            id="loginPassword"
+            class="field-input"
+            placeholder="Introduce tu contraseña"
+            autocomplete="current-password"
+            required
+          />
+        </div>
+
+        <div class="login-error" id="loginError">Usuario o contraseña incorrectos.</div>
+
+        <button type="submit" class="btn-login">Entrar a mi lista</button>
+      </form>
+
+      <div class="quick-users">
+        <span>Rellenar usuario rápido:</span>
+        <div class="quick-pills">
+          <button type="button" class="quick-pill" data-fill-user="Marian">Marian</button>
+          <button type="button" class="quick-pill" data-fill-user="Manuel y Jesús">Manuel y Jesús</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Aplicación principal -->
+  <div id="appView">
+    <header>
+      <div class="container">
+        <div class="header-top">
+          <div class="brand">
+            <div class="brand-icon">🛒</div>
+            <div>
+              <h1>Mi Lista del Súper</h1>
+              <p class="subtitle" id="activeUserLabel">Cuenta: —</p>
+              <div class="sync-pill" id="syncStatusPill">
+                <span class="sync-dot" id="syncDot"></span>
+                <span id="syncText">Sincronizado con Supabase</span>
+              </div>
+            </div>
+          </div>
+          <div class="header-actions">
+            <button class="btn-ghost-light" id="btnResetBase" title="Restaurar los 164 productos originales de esta cuenta">Restaurar base</button>
+          </div>
+        </div>
+
+        <div class="progress-card">
+          <div class="progress-meta">
+            <span id="progressLabel">0 de 0 productos en el carro</span>
+            <span id="progressPercent">0%</span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" id="progressFill"></div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main class="container">
+      <!-- Añadir producto -->
+      <section class="add-box">
+        <form id="addForm" class="add-row">
+          <input
+            type="text"
+            id="itemInput"
+            class="input-main"
+            placeholder="Añadir producto (ej. Tomates, Leche, Papel...)"
+            autocomplete="off"
+            required
+          />
+          <select id="categorySelect" class="select-cat" aria-label="Categoría"></select>
+          <button type="submit" class="btn-add">+ Añadir</button>
+        </form>
+        <div class="auto-hint" id="autoHint">
+          <span>✨</span>
+          <span>Escribe el producto y detectaremos su pasillo automáticamente.</span>
+        </div>
+      </section>
+
+      <!-- Buscador y filtros -->
+      <section class="controls">
+        <div class="search-tabs-row">
+          <div class="search-wrap">
+            <span class="search-icon">🔍</span>
+            <input type="text" id="searchInput" class="search-input" placeholder="Buscar producto en mi lista..." />
+            <button type="button" id="clearSearch" class="clear-search" aria-label="Limpiar búsqueda">✕</button>
+          </div>
+          <div class="tabs" role="tablist">
+            <button type="button" class="tab-btn active" data-tab="all">Todos</button>
+            <button type="button" class="tab-btn" data-tab="pending">Por comprar</button>
+            <button type="button" class="tab-btn" data-tab="checked">Ya tengo</button>
+          </div>
+        </div>
+
+        <div class="chips-scroll" id="categoryChips"></div>
+      </section>
+
+      <!-- Sección Por Comprar -->
+      <section id="pendingSection">
+        <div class="section-header">
+          <h2 class="section-title">
+            <span>🛍️ Por comprar</span>
+            <span class="badge-count" id="pendingCount">0</span>
+          </h2>
+          <div class="section-actions">
+            <button type="button" class="btn-action primary" id="btnExportPending">
+              <span>📤</span>
+              <span>Exportar pendientes</span>
+            </button>
+          </div>
+        </div>
+        <div id="pendingContainer"></div>
+      </section>
+
+      <!-- Sección Ya lo tengo -->
+      <section id="checkedSection">
+        <div class="section-header">
+          <h2 class="section-title">
+            <span>✅ Ya lo tengo</span>
+            <span class="badge-count muted" id="checkedCount">0</span>
+          </h2>
+          <div class="section-actions">
+            <button type="button" class="btn-action" id="btnUncheckAll">
+              <span>🔄</span>
+              <span>Reponer todo</span>
+            </button>
+          </div>
+        </div>
+        <div id="checkedContainer"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Modal Exportar -->
+  <div class="modal-backdrop" id="exportModal" role="dialog" aria-modal="true" aria-labelledby="exportModalTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 class="modal-title" id="exportModalTitle">📤 Lista de pendientes por pasillos</h3>
+        <button type="button" class="modal-close" id="closeExportModal" aria-label="Cerrar">✕</button>
+      </div>
+      <div class="modal-body">
+        <textarea id="exportText" class="export-textarea" readonly></textarea>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-copy" id="btnCopyExport">Copiar texto</button>
+        <button type="button" class="btn-whatsapp" id="btnShareExport">Compartir / WhatsApp</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast" id="toast"></div>
+
+  <script>
+    // Credenciales de Supabase
+    const SUPABASE_URL = 'https://iuxgywibuquzmpwhvmby.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_i5HpqbAnHt9nUkWXLu7-Ag_Ve6j0cOP';
+    const TABLE_NAME = "shopping_lists";
+    const SESSION_KEY = "mi_lista_super_sesion_fija_v1";
+
+    const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    // Solo dos usuarios habilitados
+    const USERS = {
+      marian: {
+        id: "marian",
+        displayName: "Marian",
+        password: String(665580243)
+      },
+      manuel_y_jesus: {
+        id: "manuel_y_jesus",
+        displayName: "Manuel y Jesús",
+        password: String(680293732)
+      }
+    };
+
+    const CATEGORIES = [
+      { id: "fruta_verdura", name: "Fruta y Verdura", icon: "🥦", bg: "#dcfce7", color: "#15803d", keywords: ["lechuga", "mezclum", "tomate", "champiñon", "pepino", "pimiento", "calabacin", "berenjena", "patata", "calabaza", "puerro", "zanahoria", "cebolla", "ajo", "perejil", "aguacate", "limon", "mandarina", "platano", "kiwi", "manzana", "piña", "arandano", "fruta", "verdura", "naranja", "fresa", "pera", "uva"] },
+      { id: "carniceria", name: "Carnicería y Charcutería", icon: "🥩", bg: "#fee2e2", color: "#b91c1c", keywords: ["pollo", "pavo", "lomo", "cerdo", "hamburguesa", "ternera", "albondiga", "bacon", "jamon", "chorizo", "salchicha", "carne", "fuet", "lacon", "pechuga"] },
+      { id: "pescado", name: "Pescado y Refrigerados", icon: "🐟", bg: "#e0f2fe", color: "#0369a1", keywords: ["salmon", "merluza", "cangrejo", "pescado", "gamba", "langostino", "bacalao", "dorada", "lubina", "pulpo", "calamar", "gula"] },
+      { id: "lacteos", name: "Lácteos y Huevos", icon: "🥛", bg: "#fef9c3", color: "#a16207", keywords: ["leche", "yogur", "huevo", "mantequilla", "queso", "tranchete", "quesito", "nata", "kefir", "cuajada"] },
+      { id: "panaderia", name: "Panadería y Masas", icon: "🥖", bg: "#ffedd5", color: "#c2410c", keywords: ["pan", "sandwich", "pico", "regaña", "hojaldre", "masa", "pizza", "empanada", "tortita", "barra", "baguette", "croissant"] },
+      { id: "congelados", name: "Congelados", icon: "❄️", bg: "#cffafe", color: "#0e7490", keywords: ["congelad", "kebab", "hielo", "helado", "croqueta", "san jacobo"] },
+      { id: "despensa", name: "Despensa", icon: "🥫", bg: "#fef3c7", color: "#b45309", keywords: ["arroz", "pasta", "macarron", "fideo", "conchita", "ñoqui", "quinoa", "harina", "lenteja", "garbanzo", "habichuela", "judia", "guisante", "maiz", "frito", "triturado", "boloñesa", "atun", "pisto", "pure", "sopa", "caldo", "aceituna", "pipa", "barrita", "caramelizada", "legumbre", "conserva"] },
+      { id: "snacks", name: "Snacks y Dulces", icon: "🍪", bg: "#fce7f3", color: "#be185d", keywords: ["patatas fritas", "frutos secos", "patatas paja", "nacho", "chocolate", "galleta", "natilla", "dulce", "caramelo", "mermelada", "bizcocho", "magdalena", "cacao", "colacao", "nocilla", "azucar"] },
+      { id: "aceites_salsas", name: "Aceites, Salsas y Especias", icon: "🫒", bg: "#ecfccb", color: "#4d7c0f", keywords: ["aceite", "vinagre", "mayonesa", "ketchup", "alioli", "salsa", "tahini", "guacamole", "topping", "pimienta", "oregano", "canela", "curcuma", "azafran", "colorante", "ajonjoli", "pimenton", "sal", "comino", "curry", "mostaza"] },
+      { id: "bebidas", name: "Bebidas", icon: "🧃", bg: "#e0e7ff", color: "#4338ca", keywords: ["zumo", "casera", "cafe", "vino", "cerveza", "agua", "refresco", "coca", "infusion", "te", "batido"] },
+      { id: "limpieza", name: "Limpieza y Hogar", icon: "🧹", bg: "#f3e8ff", color: "#7e22ce", keywords: ["lejia", "detergente", "suavizante", "perla", "mistol", "quitaolores", "oxigeno", "ambientador", "basura", "papel cocina", "papel higienico", "film", "aluminio", "gamuza", "flix", "fregona", "escoba", "palo", "lavavajillas", "estropajo", "bayeta"] },
+      { id: "higiene", name: "Higiene Personal", icon: "🧴", bg: "#ffe4e6", color: "#be123c", keywords: ["gel", "flor vater", "champu", "desodorante", "dientes", "toallita", "pañuelo", "esponja", "crema", "colonia", "cuchilla", "compresa", "tampax"] },
+      { id: "otros", name: "Otros", icon: "📦", bg: "#f1f5f9", color: "#475569", keywords: ["pila", "simba", "hueso", "mascota", "perro", "gato", "vela", "mechero"] }
+    ];
+
+    const DEFAULT_ITEMS = [
+      // FRUTA Y VERDURA
+      { name: "Lechuga iceberg", category: "fruta_verdura" },
+      { name: "Mezclum ensalada", category: "fruta_verdura" },
+      { name: "Tomate pera", category: "fruta_verdura" },
+      { name: "Tomate cherry", category: "fruta_verdura" },
+      { name: "Bandeja champiñón laminados", category: "fruta_verdura" },
+      { name: "Pepino", category: "fruta_verdura" },
+      { name: "Pimiento verde", category: "fruta_verdura" },
+      { name: "Pimiento rojo", category: "fruta_verdura" },
+      { name: "Pimiento padrón", category: "fruta_verdura" },
+      { name: "Calabacines", category: "fruta_verdura" },
+      { name: "Berenjena", category: "fruta_verdura" },
+      { name: "Patatas", category: "fruta_verdura" },
+      { name: "Calabaza", category: "fruta_verdura" },
+      { name: "Puerro", category: "fruta_verdura" },
+      { name: "Zanahorias", category: "fruta_verdura" },
+      { name: "Palitos de zanahoria", category: "fruta_verdura" },
+      { name: "Cebolla", category: "fruta_verdura" },
+      { name: "Cebolla morada", category: "fruta_verdura" },
+      { name: "Ajos", category: "fruta_verdura" },
+      { name: "Perejil", category: "fruta_verdura" },
+      { name: "Aguacate", category: "fruta_verdura" },
+      { name: "Limón", category: "fruta_verdura" },
+      { name: "Mandarinas", category: "fruta_verdura" },
+      { name: "Plátanos", category: "fruta_verdura" },
+      { name: "Kiwi", category: "fruta_verdura" },
+      { name: "Manzanas golden", category: "fruta_verdura" },
+      { name: "Piña natural", category: "fruta_verdura" },
+      { name: "Arándanos", category: "fruta_verdura" },
+      { name: "Fruta variada", category: "fruta_verdura" },
+
+      // CARNICERÍA Y CHARCUTERÍA
+      { name: "Pechugas de pollo", category: "carniceria" },
+      { name: "Pechuga de pavo", category: "carniceria" },
+      { name: "Lomo filetes (1 kg)", category: "carniceria" },
+      { name: "Cerdo a trocitos", category: "carniceria" },
+      { name: "Hamburguesas de ternera", category: "carniceria" },
+      { name: "Albóndigas", category: "carniceria" },
+      { name: "Bacon taquitos", category: "carniceria" },
+      { name: "Jamón york", category: "carniceria" },
+      { name: "Jamón en taquitos", category: "carniceria" },
+      { name: "Jamón para tostadas", category: "carniceria" },
+      { name: "Caña de lomo", category: "carniceria" },
+      { name: "Chorizo para lentejas", category: "carniceria" },
+
+      // PESCADO Y REFRIGERADOS
+      { name: "Salmón congelado", category: "pescado" },
+      { name: "Salmón ahumado", category: "pescado" },
+      { name: "Filetes merluza 300g", category: "pescado" },
+      { name: "Delicias de cangrejo", category: "pescado" },
+      { name: "Atún para encebollado", category: "pescado" },
+
+      // LÁCTEOS Y HUEVOS
+      { name: "Leche", category: "lacteos" },
+      { name: "Leche evaporada", category: "lacteos" },
+      { name: "Yogures (naturales / proteínas / griego)", category: "lacteos" },
+      { name: "Huevos", category: "lacteos" },
+      { name: "Mantequilla", category: "lacteos" },
+      { name: "Queso Brie", category: "lacteos" },
+      { name: "Queso cottage", category: "lacteos" },
+      { name: "Queso untar / Philadelphia", category: "lacteos" },
+      { name: "Queso rallado", category: "lacteos" },
+      { name: "Queso en taquitos", category: "lacteos" },
+      { name: "Queso lonchas", category: "lacteos" },
+      { name: "Tranchetes", category: "lacteos" },
+      { name: "Quesitos / cuñitas", category: "lacteos" },
+
+      // PANADERÍA Y MASAS
+      { name: "Pan molde", category: "panaderia" },
+      { name: "Pan tostada", category: "panaderia" },
+      { name: "Pan desayuno", category: "panaderia" },
+      { name: "Pan hamburguesa", category: "panaderia" },
+      { name: "Panecillos", category: "panaderia" },
+      { name: "Sandwich", category: "panaderia" },
+      { name: "Sandwich cereales", category: "panaderia" },
+      { name: "Picos / regañás", category: "panaderia" },
+      { name: "Picos integrales", category: "panaderia" },
+      { name: "Masa hojaldre", category: "panaderia" },
+      { name: "Masa pizza", category: "panaderia" },
+      { name: "Pizza bacon", category: "panaderia" },
+      { name: "Empanadas", category: "panaderia" },
+      { name: "Tortitas integrales", category: "panaderia" },
+
+      // CONGELADOS
+      { name: "Carne kebab congelada", category: "congelados" },
+      { name: "Hielo", category: "congelados" },
+      { name: "Helado", category: "congelados" },
+
+      // DESPENSA
+      { name: "Arroz", category: "despensa" },
+      { name: "Pasta macarrón integral", category: "despensa" },
+      { name: "Pasta lentejas", category: "despensa" },
+      { name: "Fideos", category: "despensa" },
+      { name: "Conchitas", category: "despensa" },
+      { name: "Ñoquis", category: "despensa" },
+      { name: "Quinoa", category: "despensa" },
+      { name: "Harina repostería", category: "despensa" },
+      { name: "Harina trigo", category: "despensa" },
+      { name: "Lentejas (bote)", category: "despensa" },
+      { name: "Garbanzos (bote)", category: "despensa" },
+      { name: "Habichuelas (bote)", category: "despensa" },
+      { name: "Judías (bote)", category: "despensa" },
+      { name: "Guisantes (lata)", category: "despensa" },
+      { name: "Maíz (lata)", category: "despensa" },
+      { name: "Zanahoria rallada", category: "despensa" },
+      { name: "Champiñones laminados (lata)", category: "despensa" },
+      { name: "Tomate frito", category: "despensa" },
+      { name: "Tomate triturado", category: "despensa" },
+      { name: "Salsa boloñesa", category: "despensa" },
+      { name: "Atún", category: "despensa" },
+      { name: "Pisto", category: "despensa" },
+      { name: "Bote patatas baby", category: "despensa" },
+      { name: "Puré (brick)", category: "despensa" },
+      { name: "Sopa sobre", category: "despensa" },
+      { name: "Caldos pollo", category: "despensa" },
+      { name: "Caldo pescado", category: "despensa" },
+      { name: "Aceitunas", category: "despensa" },
+      { name: "Aceitunas troceadas", category: "despensa" },
+      { name: "Frutos secos", category: "despensa" },
+      { name: "Pipas", category: "despensa" },
+      { name: "Barritas energéticas", category: "despensa" },
+      { name: "Cebolla caramelizada", category: "despensa" },
+
+      // SNACKS Y DULCES
+      { name: "Patatas fritas", category: "snacks" },
+      { name: "Frutos secos", category: "snacks" },
+      { name: "Patatas paja", category: "snacks" },
+      { name: "Nachos", category: "snacks" },
+      { name: "Chocolate", category: "snacks" },
+      { name: "Galletas", category: "snacks" },
+      { name: "Galletas integrales", category: "snacks" },
+      { name: "Galletas María", category: "snacks" },
+      { name: "Galletas napolitanas", category: "snacks" },
+      { name: "Natillas", category: "snacks" },
+      { name: "Dulces", category: "snacks" },
+      { name: "Caramelo líquido", category: "snacks" },
+      { name: "Mermelada albaricoque", category: "snacks" },
+
+      // ACEITES, SALSAS Y ESPECIAS
+      { name: "Aceite (5L / girasol / spray)", category: "aceites_salsas" },
+      { name: "Limón líquido", category: "aceites_salsas" },
+      { name: "Vinagre Módena", category: "aceites_salsas" },
+      { name: "Mayonesa", category: "aceites_salsas" },
+      { name: "Ketchup zero", category: "aceites_salsas" },
+      { name: "Alioli", category: "aceites_salsas" },
+      { name: "Salsa yogur", category: "aceites_salsas" },
+      { name: "Salsa César", category: "aceites_salsas" },
+      { name: "Salsa BBQ", category: "aceites_salsas" },
+      { name: "Salsa cocktail", category: "aceites_salsas" },
+      { name: "Tahini", category: "aceites_salsas" },
+      { name: "Guacamole", category: "aceites_salsas" },
+      { name: "Topping aguacate", category: "aceites_salsas" },
+      { name: "Pimienta negra", category: "aceites_salsas" },
+      { name: "Orégano", category: "aceites_salsas" },
+      { name: "Canela molida", category: "aceites_salsas" },
+      { name: "Cúrcuma", category: "aceites_salsas" },
+      { name: "Azafrán", category: "aceites_salsas" },
+      { name: "Colorante", category: "aceites_salsas" },
+      { name: "Ajonjolí", category: "aceites_salsas" },
+      { name: "Pimentón dulce", category: "aceites_salsas" },
+
+      // BEBIDAS
+      { name: "Zumo de piña", category: "bebidas" },
+      { name: "Casera blanca", category: "bebidas" },
+      { name: "Café grano", category: "bebidas" },
+      { name: "Café descafeinado", category: "bebidas" },
+      { name: "Vino tinto", category: "bebidas" },
+      { name: "Vino blanco", category: "bebidas" },
+      { name: "Cerveza", category: "bebidas" },
+      { name: "Cerveza limón", category: "bebidas" },
+
+      // LIMPIEZA Y HOGAR
+      { name: "Lejía", category: "limpieza" },
+      { name: "Detergente", category: "limpieza" },
+      { name: "Suavizante", category: "limpieza" },
+      { name: "Perlas perfumadora", category: "limpieza" },
+      { name: "Mistol", category: "limpieza" },
+      { name: "Quitaolores", category: "limpieza" },
+      { name: "Oxígeno activo", category: "limpieza" },
+      { name: "Ambientador", category: "limpieza" },
+      { name: "Bolsas basura", category: "limpieza" },
+      { name: "Papel cocina", category: "limpieza" },
+      { name: "Papel higiénico", category: "limpieza" },
+      { name: "Rollo film", category: "limpieza" },
+      { name: "Papel aluminio", category: "limpieza" },
+      { name: "Gamuza", category: "limpieza" },
+      { name: "Flix moscas", category: "limpieza" },
+      { name: "Fregona", category: "limpieza" },
+      { name: "Escoba", category: "limpieza" },
+      { name: "Palo fregona", category: "limpieza" },
+
+      // HIGIENE PERSONAL
+      { name: "Gel baño 0%", category: "higiene" },
+      { name: "Gel manos", category: "higiene" },
+      { name: "Flor váter", category: "higiene" },
+      { name: "Champú", category: "higiene" },
+      { name: "Desodorante tapón naranja", category: "higiene" },
+      { name: "Pasta de dientes", category: "higiene" },
+      { name: "Toallitas", category: "higiene" },
+      { name: "Pañuelos cajitas", category: "higiene" },
+      { name: "Esponja de baño", category: "higiene" },
+
+      // OTROS
+      { name: "Pilas", category: "otros" },
+      { name: "Toallitas Simba", category: "otros" },
+      { name: "Hueso Simba", category: "otros" }
+    ];
+
+    let currentUser = null; // 'marian' | 'manuel_y_jesus'
+    let items = [];
+    let selectedCategoryFilter = "all";
+    let activeTab = "all";
+    let searchQuery = "";
+    let manualCategoryOverride = false;
+    let realtimeChannel = null;
+    let saveTimer = null;
+    let isApplyingRemoteUpdate = false;
+
+    const loginScreen = document.getElementById("loginScreen");
+    const appView = document.getElementById("appView");
+    const loginForm = document.getElementById("loginForm");
+    const loginUsername = document.getElementById("loginUsername");
+    const loginPassword = document.getElementById("loginPassword");
+    const loginError = document.getElementById("loginError");
+    const activeUserLabel = document.getElementById("activeUserLabel");
+    const syncDot = document.getElementById("syncDot");
+    const syncText = document.getElementById("syncText");
+
+    const categorySelect = document.getElementById("categorySelect");
+    const categoryChips = document.getElementById("categoryChips");
+    const itemInput = document.getElementById("itemInput");
+    const autoHint = document.getElementById("autoHint");
+    const searchInput = document.getElementById("searchInput");
+    const clearSearch = document.getElementById("clearSearch");
+
+    function setSyncState(state, label) {
+      syncDot.className = "sync-dot";
+      if (state === "syncing") syncDot.classList.add("syncing");
+      if (state === "error") syncDot.classList.add("error");
+      syncText.textContent = label;
+    }
+
+    function normalizeText(str) {
+      return (str || "")
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[̀-ͯ]/g, "")
+        .replace(/\s+/g, " ")
+        .trim();
+    }
+
+    function authenticateUser(usernameInput, passwordInput) {
+      const normUser = normalizeText(usernameInput);
+      const passClean = String(passwordInput || "").trim();
+
+      if (normUser === "marian" && passClean === USERS.marian.password) {
+        return USERS.marian;
+      }
+
+      if (
+        (normUser === "manuel y jesus" || normUser === "manuel y jesús") &&
+        passClean === USERS.manuel_y_jesus.password
+      ) {
+        return USERS.manuel_y_jesus;
+      }
+
+      return null;
+    }
+
+    function detectCategory(text) {
+      const clean = normalizeText(text);
+      if (!clean) return null;
+      for (const cat of CATEGORIES) {
+        if (cat.keywords.some(kw => clean.includes(normalizeText(kw)))) {
+          return cat.id;
+        }
+      }
+      return null;
+    }
+
+    function buildDefaultItemsList() {
+      return DEFAULT_ITEMS.map((item, index) => ({
+        id: "item_" + index + "_" + Date.now() + "_" + Math.random().toString(36).slice(2, 5),
+        name: item.name,
+        category: item.category,
+        checked: false
+      }));
+    }
+
+    async function persistToSupabase(userId, listData) {
+      setSyncState("syncing", "Guardando...");
+      const { error } = await supabaseClient
+        .from(TABLE_NAME)
+        .upsert(
+          {
+            user_id: userId,
+            items: listData,
+            updated_at: new Date().toISOString()
+          },
+          { onConflict: "user_id" }
+        );
+
+      if (error) {
+        console.error("Error guardando en Supabase:", error);
+        setSyncState("error", "Error al sincronizar");
+        showToast("No se pudo guardar en Supabase");
+        return;
+      }
+      setSyncState("ok", "Sincronizado en tiempo real");
+    }
+
+    function queueSaveItems(immediate = false) {
+      if (!currentUser || isApplyingRemoteUpdate) return;
+      clearTimeout(saveTimer);
+      if (immediate) {
+        persistToSupabase(currentUser, items);
+      } else {
+        setSyncState("syncing", "Guardando...");
+        saveTimer = setTimeout(() => {
+          persistToSupabase(currentUser, items);
+        }, 120);
+      }
+    }
+
+    async function loadUserListFromSupabase(userId) {
+      setSyncState("syncing", "Cargando lista...");
+      const { data, error } = await supabaseClient
+        .from(TABLE_NAME)
+        .select("items")
+        .eq("user_id", userId)
+        .maybeSingle();
+
+      if (error) {
+        console.error("Error cargando lista de Supabase:", error);
+        setSyncState("error", "Error de conexión");
+        items = buildDefaultItemsList();
+        render();
+        return;
+      }
+
+      if (data && Array.isArray(data.items)) {
+        items = data.items;
+        setSyncState("ok", "Sincronizado en tiempo real");
+      } else {
+        items = buildDefaultItemsList();
+        await persistToSupabase(userId, items);
+      }
+
+      render();
+    }
+
+    function subscribeRealtimeForUser(userId) {
+      if (realtimeChannel) {
+        supabaseClient.removeChannel(realtimeChannel);
+        realtimeChannel = null;
+      }
+
+      realtimeChannel = supabaseClient
+        .channel(`shopping_list_${userId}`)
+        .on(
+          "postgres_changes",
+          {
+            event: "*",
+            schema: "public",
+            table: TABLE_NAME,
+            filter: `user_id=eq.${userId}`
+          },
+          payload => {
+            const newRow = payload.new;
+            if (newRow && Array.isArray(newRow.items)) {
+              isApplyingRemoteUpdate = true;
+              items = newRow.items;
+              render();
+              isApplyingRemoteUpdate = false;
+              setSyncState("ok", "Sincronizado en tiempo real");
+            }
+          }
+        )
+        .subscribe(status => {
+          if (status === "SUBSCRIBED") {
+            setSyncState("ok", "Sincronizado en tiempo real");
+          }
+        });
+    }
+
+    function resetUserToDefault() {
+      if (!currentUser) return;
+      items = buildDefaultItemsList();
+      selectedCategoryFilter = "all";
+      activeTab = "all";
+      searchQuery = "";
+      searchInput.value = "";
+      clearSearch.style.display = "none";
+      document.querySelectorAll(".tab-btn").forEach(b => {
+        b.classList.toggle("active", b.getAttribute("data-tab") === "all");
+      });
+      render();
+      queueSaveItems(true);
+      showToast("Lista base restaurada y sincronizada");
+    }
+
+    async function openSessionForUser(userObj, persistSession = true) {
+      currentUser = userObj.id;
+      if (persistSession) {
+        try {
+          localStorage.setItem(SESSION_KEY, currentUser);
+        } catch (e) {}
+      }
+      activeUserLabel.textContent = `Cuenta: ${userObj.displayName}`;
+      loginScreen.style.display = "none";
+      appView.style.display = "block";
+      await loadUserListFromSupabase(currentUser);
+      subscribeRealtimeForUser(currentUser);
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById("toast");
+      toast.textContent = msg;
+      toast.classList.add("show");
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => toast.classList.remove("show"), 2400);
+    }
+
+    function initSelectors() {
+      categorySelect.innerHTML = CATEGORIES.map(
+        cat => `<option value="${cat.id}">${cat.icon} ${cat.name}</option>`
+      ).join("");
+    }
+
+    function renderChips() {
+      const allChip = `<button type="button" class="chip ${selectedCategoryFilter === "all" ? "active" : ""}" data-cat="all">Todos (${items.length})</button>`;
+      const catChips = CATEGORIES.map(cat => {
+        const count = items.filter(i => i.category === cat.id).length;
+        if (count === 0) return "";
+        const isActive = selectedCategoryFilter === cat.id ? "active" : "";
+        return `<button type="button" class="chip ${isActive}" data-cat="${cat.id}">${cat.icon} ${cat.name} (${count})</button>`;
+      }).join("");
+      categoryChips.innerHTML = allChip + catChips;
+    }
+
+    function renderGroupList(list, container, isCheckedGroup) {
+      if (list.length === 0) {
+        container.innerHTML = `<div class="empty-state">${
+          isCheckedGroup
+            ? "Aún no has marcado productos en el carro."
+            : "¡No hay productos pendientes con los filtros actuales!"
+        }</div>`;
+        return;
+      }
+
+      const html = CATEGORIES.map(cat => {
+        const catItems = list.filter(i => i.category === cat.id);
+        if (catItems.length === 0) return "";
+
+        const rows = catItems
+          .map(
+            item => `
+            <li class="item-row ${item.checked ? "checked" : ""}" data-id="${item.id}">
+              <div class="item-left">
+                <span class="checkbox-circle">${item.checked ? "✓" : ""}</span>
+                <span class="item-name">${escapeHtml(item.name)}</span>
+              </div>
+              <button type="button" class="btn-del" data-del="${item.id}" title="Eliminar producto" aria-label="Eliminar">🗑️</button>
+            </li>
+          `
+          )
+          .join("");
+
+        return `
+          <div class="category-card">
+            <div class="category-header">
+              <div class="category-title">
+                <span class="cat-pill" style="background:${cat.bg}; color:${cat.color};">${cat.icon}</span>
+                <span>${cat.name}</span>
+              </div>
+              <span class="cat-count">${catItems.length}</span>
+            </div>
+            <ul class="item-list">${rows}</ul>
+          </div>
+        `;
+      }).join("");
+
+      container.innerHTML = html;
+    }
+
+    function escapeHtml(str) {
+      return str
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function render() {
+      const total = items.length;
+      const checkedTotal = items.filter(i => i.checked).length;
+      const pct = total === 0 ? 0 : Math.round((checkedTotal / total) * 100);
+
+      document.getElementById("progressLabel").textContent = `${checkedTotal} de ${total} productos en el carro`;
+      document.getElementById("progressPercent").textContent = `${pct}%`;
+      document.getElementById("progressFill").style.width = `${pct}%`;
+
+      renderChips();
+
+      const normSearch = normalizeText(searchQuery);
+      const filtered = items.filter(item => {
+        if (selectedCategoryFilter !== "all" && item.category !== selectedCategoryFilter) return false;
+        if (normSearch && !normalizeText(item.name).includes(normSearch)) return false;
+        return true;
+      });
+
+      const pending = filtered.filter(i => !i.checked);
+      const checked = filtered.filter(i => i.checked);
+
+      document.getElementById("pendingCount").textContent = pending.length;
+      document.getElementById("checkedCount").textContent = checked.length;
+
+      const pendingSection = document.getElementById("pendingSection");
+      const checkedSection = document.getElementById("checkedSection");
+
+      pendingSection.style.display = activeTab === "checked" ? "none" : "block";
+      checkedSection.style.display = activeTab === "pending" ? "none" : "block";
+
+      renderGroupList(pending, document.getElementById("pendingContainer"), false);
+      renderGroupList(checked, document.getElementById("checkedContainer"), true);
+    }
+
+    // Login eventos
+    loginForm.addEventListener("submit", async e => {
+      e.preventDefault();
+      const matched = authenticateUser(loginUsername.value, loginPassword.value);
+      if (!matched) {
+        loginError.classList.add("show");
+        return;
+      }
+      loginError.classList.remove("show");
+      await openSessionForUser(matched, true);
+      showToast(`Sesión guardada: ${matched.displayName}`);
+    });
+
+    document.querySelectorAll("[data-fill-user]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        loginUsername.value = btn.getAttribute("data-fill-user");
+        loginError.classList.remove("show");
+        loginPassword.focus();
+      });
+    });
+
+    // Eventos formulario de productos
+    itemInput.addEventListener("input", () => {
+      if (manualCategoryOverride) return;
+      const detected = detectCategory(itemInput.value);
+      if (detected) {
+        categorySelect.value = detected;
+        const catObj = CATEGORIES.find(c => c.id === detected);
+        autoHint.innerHTML = `<span>🎯</span><span>Pasillo detectado: <strong>${catObj.icon} ${catObj.name}</strong></span>`;
+      } else {
+        autoHint.innerHTML = `<span>✨</span><span>Escribe el producto y detectaremos su pasillo automáticamente.</span>`;
+      }
+    });
+
+    categorySelect.addEventListener("change", () => {
+      manualCategoryOverride = true;
+    });
+
+    document.getElementById("addForm").addEventListener("submit", e => {
+      e.preventDefault();
+      const name = itemInput.value.trim();
+      if (!name) return;
+
+      items.unshift({
+        id: "item_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+        name,
+        category: categorySelect.value,
+        checked: false
+      });
+
+      itemInput.value = "";
+      manualCategoryOverride = false;
+      autoHint.innerHTML = `<span>✨</span><span>Escribe el producto y detectaremos su pasillo automáticamente.</span>`;
+      render();
+      queueSaveItems(true);
+      showToast(`Añadido: ${name}`);
+    });
+
+    // Delegación clicks en listas
+    document.querySelector("main").addEventListener("click", e => {
+      const delBtn = e.target.closest("[data-del]");
+      if (delBtn) {
+        e.stopPropagation();
+        const id = delBtn.getAttribute("data-del");
+        const target = items.find(i => i.id === id);
+        items = items.filter(i => i.id !== id);
+        render();
+        queueSaveItems(true);
+        if (target) showToast(`Eliminado: ${target.name}`);
+        return;
+      }
+
+      const row = e.target.closest(".item-row");
+      if (row) {
+        const id = row.getAttribute("data-id");
+        const target = items.find(i => i.id === id);
+        if (target) {
+          target.checked = !target.checked;
+          render();
+          queueSaveItems(false);
+        }
+      }
+    });
+
+    // Filtros
+    categoryChips.addEventListener("click", e => {
+      const chip = e.target.closest(".chip");
+      if (!chip) return;
+      selectedCategoryFilter = chip.getAttribute("data-cat");
+      render();
+    });
+
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        activeTab = btn.getAttribute("data-tab");
+        render();
+      });
+    });
+
+    searchInput.addEventListener("input", () => {
+      searchQuery = searchInput.value;
+      clearSearch.style.display = searchQuery ? "block" : "none";
+      render();
+    });
+
+    clearSearch.addEventListener("click", () => {
+      searchInput.value = "";
+      searchQuery = "";
+      clearSearch.style.display = "none";
+      render();
+    });
+
+    // Reponer y restaurar
+    document.getElementById("btnUncheckAll").addEventListener("click", () => {
+      const hasChecked = items.some(i => i.checked);
+      if (!hasChecked) {
+        showToast("No hay productos marcados en el carro");
+        return;
+      }
+      items.forEach(i => (i.checked = false));
+      render();
+      queueSaveItems(true);
+      showToast("Todos los productos pasaron a Por comprar");
+    });
+
+    document.getElementById("btnResetBase").addEventListener("click", () => {
+      if (confirm("¿Quieres restaurar tu lista original de 164 productos en esta cuenta? Se perderán los cambios manuales de este usuario.")) {
+        resetUserToDefault();
+      }
+    });
+
+    // Exportar pendientes
+    const exportModal = document.getElementById("exportModal");
+    const exportText = document.getElementById("exportText");
+
+    function buildPendingExportText() {
+      const pending = items.filter(i => !i.checked);
+      if (pending.length === 0) return "";
+
+      const userTitle = currentUser && USERS[currentUser] ? ` (${USERS[currentUser].displayName})` : "";
+      const lines = [`🛒 *LISTA DE LA COMPRA${userTitle} (${pending.length} pendientes)*`, ""];
+      CATEGORIES.forEach(cat => {
+        const catItems = pending.filter(i => i.category === cat.id);
+        if (catItems.length > 0) {
+          lines.push(`${cat.icon} *${cat.name.toUpperCase()}*`);
+          catItems.forEach(item => lines.push(`• ${item.name}`));
+          lines.push("");
+        }
+      });
+      return lines.join("\n").trim();
+    }
+
+    document.getElementById("btnExportPending").addEventListener("click", () => {
+      const text = buildPendingExportText();
+      if (!text) {
+        showToast("¡Ya tienes todo en el carro! No quedan pendientes.");
+        return;
+      }
+      exportText.value = text;
+      exportModal.classList.add("open");
+    });
+
+    document.getElementById("closeExportModal").addEventListener("click", () => {
+      exportModal.classList.remove("open");
+    });
+
+    exportModal.addEventListener("click", e => {
+      if (e.target === exportModal) exportModal.classList.remove("open");
+    });
+
+    document.getElementById("btnCopyExport").addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(exportText.value);
+        showToast("¡Lista copiada al portapapeles!");
+      } catch {
+        exportText.select();
+        document.execCommand("copy");
+        showToast("¡Lista copiada!");
+      }
+    });
+
+    document.getElementById("btnShareExport").addEventListener("click", async () => {
+      const text = exportText.value;
+      if (navigator.share) {
+        try {
+          await navigator.share({ title: "Mi Lista del Súper", text });
+          return;
+        } catch (err) {
+          if (err.name === "AbortError") return;
+        }
+      }
+      const waUrl = `https://wa.me/?text=${encodeURIComponent(text)}`;
+      window.open(waUrl, "_blank", "noopener,noreferrer");
+    });
+
+    // Arranque: entra directo si ya hay un usuario guardado en el dispositivo
+    initSelectors();
+    (async () => {
+      let savedSession = null;
+      try {
+        savedSession = localStorage.getItem(SESSION_KEY);
+      } catch (e) {}
+
+      if (savedSession && USERS[savedSession]) {
+        await openSessionForUser(USERS[savedSession], false);
+      } else {
+        loginScreen.style.display = "flex";
+      }
+    })();
+  </script>
+</body>
+</html>
